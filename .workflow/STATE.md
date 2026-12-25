@@ -49,3 +49,5 @@ Nothing.
 - 2026-11-18: Segment 7 implemented; notes in `PLAN.md` › Segment 7 › Implementation notes.
 - 2026-11-18: Segment 7 checkpoint approved ("Approve and commit").
 - 2026-11-18: Released `0.1.0-alpha.8` to NPM (dist-tags `alpha` and `latest`), version bump committed.
+- 2026-12-25: Fast path (on request): `showroom` updated to 0.1.0-beta.3; `showroom.json`'s top-level `ignore` moved to `project.ignore`
+  (now an error), self-reference re-checked; checkpoint approved ("Approve and commit").

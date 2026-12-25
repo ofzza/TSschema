@@ -1,6 +1,6 @@
 {
   "stack": "typescript",
-  "ignore": [".workflow/*"],
+  "project": { "ignore": [".workflow/*"] },
   "navigation": [
     { "title": "TSschema", "path": "/" },
     {
