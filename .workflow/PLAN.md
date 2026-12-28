@@ -268,7 +268,7 @@ told apart from the schema's structure, so `$schema` is not read. Tier 1 covers 
 - README: a note on the supported drafts under `# Usage`, a draft-07 showcase under "Schemas declared as const" (mirrored in
   `src/_showcase.test.ts`), and the Roadmap item marked partly available.
 
-## Segment 9: OpenAPI compatibility, Tiers 1 and 2
+## Segment 9: OpenAPI compatibility, Tiers 1 and 2 (done)
 
 Goal: read the schemas of OpenAPI 3.0 / 3.1 and Swagger 2.0 documents in every layer (type inference, reflection, code generation), from
 `SPEC.md` § 4 › OpenAPI compatibility, Tiers 1 and 2. Takes the pitfalls "OpenAPI `nullable` semantics differ between tools" (Q4) and "Large
@@ -336,9 +336,49 @@ OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nest
 - Codegen needed no detection change beyond `_getDefinitionsPath` returning the path's segments: `Models` indexes
   `Schema['components']['schemas']`, and enums are found through `reflect`.
 
+## Segment 10: Properties without `type: 'object'`
+
+Goal: read a fragment with `properties` and no `type` as a model, in every layer (type inference, reflection, code generation), from `SPEC.md` § 4 ›
+Properties without `type: 'object'`. Not spec-strict on purpose: JSON Schema reads such a fragment as "any value; if it is an object, it has
+these properties", but the strict union (the model or any non-object value) is useless as a model type, and the commonest case, an `allOf`
+inheritance member next to a `$ref`, infers the same either way.
+
+### Decisions (2026-12-28)
+
+- Read as a model, only when `type` is absent; an explicit `type` not naming `object` keeps `properties` ignored, and type arrays naming `object`
+  are unchanged ("As a model (Recommended)"). Rejected: the spec-strict union, and leaving it unsupported.
+- Q3: only `properties` implies a model; `required`, `additionalProperties`, `minProperties`, … without `type` imply nothing ("Only properties
+  (Rec.)").
+- Q4: a new fixture `res/untyped.json`: a top-level untyped model, an `allOf` inheritance member, a nested inline untyped model, an untyped model
+  with `required`, and `type: 'string'` next to `properties` ("New res/untyped.json (Rec.)"); rejected: cases added to `edge.json`.
+- Q1: widen `JSONSchemaModelFragment` to `type?: 'object'` (with `JSONSchemaModelFragmentType`'s match and the model facet's `is`); rejected:
+  adding `type: 'object'` in the branch split, a new per-fragment check. Q2: the model facet's `type` is always `'object'`, at runtime and type
+  level ("I agree with both").
+- Approved as a plan segment on 2026-12-29 ("Approve").
+
+### Steps
+
+1. Probe with `tsc` (working files, scratch tsconfig): the widened `JSONSchemaModelFragment` against the untyped cases above, a type array naming
+   `object` (still split first), an explicit `type: 'string'` (no model), and the unspecified `JSONSchema`; and `tsc --extendedDiagnostics`
+   instantiation counts and check time against the base commit.
+2. Type layer: `ModelFragment.ts` (fragment type, `JSONSchemaModelFragmentType`), and anything matching `type: 'object'` literally; `ObjectTypeFragment.ts`
+   unchanged (it needs `type: 'object'`).
+3. Runtime layer: the model facet's `is` and `type`; the router, property lookup (`PropertyPath.ts`) and type descriptors checked against the
+   mirrors.
+4. Fixture, `npm run fixtures`; tests in every touched layer's `*.test.ts` / `*.test-d.ts` (runtime `expect`s paired with `AssertTypeEquality`,
+   `@ts-expect-error` negatives for the explicit `type: 'string'` case), purpose comments updated; codegen `--models` aliases of the fixture.
+5. Documentation: README (`# Usage` note on the reading, a showcase if it fits, Roadmap item removed), `src/_showcase.test.ts` and internal
+   showcases, `CONTRIBUTE.md` glossary (Model: `type: 'object'`, or no `type`, with `properties`), `AGENTS.md` (Layout fixtures, a gotcha on
+   the non-strict reading), `SPEC.md` § 4.
+6. Check: `npm run ci` green; built `dist/reflection/JSONSchema/*.js` modules imported first in turn if imports changed.
+
+### Open points
+
+None.
+
 ## Future segments (not planned yet)
 
-From SPEC.md section 4, each to be planned when picked up: `properties` without `type: 'object'` (first), value validation, `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
+From SPEC.md section 4, each to be planned when picked up: value validation, `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
 model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async), OpenAPI compatibility Tier 3 (YAML documents, `$ref`s across files, nested `$defs` /
 `$id` in OpenAPI 3.1 component schemas).
 Also: per-layer README pages with live internal showcases (showroom proposal 12, deferred 2026-11-15).

@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Segment 9 (OpenAPI compatibility, Tiers 1 and 2) implemented and committed. Next step: pick the next item from `PLAN.md` › Future segments.
+Segment 10 (properties without `type: 'object'`) approved. Next step: implement it, starting with step 1 (the `tsc` probe and timing, in scratch).
 
 ## Open questions
 
@@ -67,3 +67,9 @@ Nothing.
 - 2026-12-28: Reflect constraint widened for OpenAPI documents ("Widen constraint (Rec.)"); recorded in `PLAN.md` › Segment 9 › Decisions.
 - 2026-12-28: Segment 9 implemented; notes in `PLAN.md` › Segment 9 › Implementation notes.
 - 2026-12-28: Segment 9 checkpoint approved ("Commit and push").
+- 2026-12-28: Properties without `type: 'object'` read as a model, only when `type` is absent ("As a model (Recommended)"); Segment 10 drafted
+  ("Draft Segment 10 (Recommended)"), `SPEC.md` § 4 updated.
+- 2026-12-28: Segment 10 choices answered: Q3, Q4 as recommended; Q1, Q2 as recommended ("I agree with both").
+- 2026-12-28: Stop and report: `.workflow/STATE.md` was formatted with Prettier without keeping a copy first (agent-facing procedure); text
+  unchanged; resumed ("resume").
+- 2026-12-29: Segment 10 approved ("Approve").
