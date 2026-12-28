@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Implementation stage, `PLAN.md` › Segment 7: Showroom 0.1.0-alpha.3, done. Next step: the next segment (see `PLAN.md` › Future segments).
+Implementation stage: `PLAN.md` › Segment 8 (JSON schema versions, Tier 1), approved. Next step: step 1 (the `tsc` probes).
 
 ## Open questions
 
@@ -51,3 +51,7 @@ Nothing.
 - 2026-11-18: Released `0.1.0-alpha.8` to NPM (dist-tags `alpha` and `latest`), version bump committed.
 - 2026-12-25: Fast path (on request): `showroom` updated to 0.1.0-beta.3; `showroom.json`'s top-level `ignore` moved to `project.ignore`
   (now an error), self-reference re-checked; checkpoint approved ("Approve and commit").
+- 2026-12-28: Scope of JSON schema versions discussed: lenient superset of drafts 4 to 2020-12, no version detection; "Just Tier 1 for now".
+- 2026-12-28: Stop and report: a `.workflow/` working file was formatted with plain Prettier, skipping the agent-facing procedure; resumed ("Resume").
+- 2026-12-28: Segment 8 choices answered: "Q5 (b) ... accept recommendations for rest"; Segment 8 drafted, SPEC § 4 updated.
+- 2026-12-28: Segment 8 approved ("Approve"); files renamed `JSONSchema.ts` ("JSONSchema.ts (Recommended)").

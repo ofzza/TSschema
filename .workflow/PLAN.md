@@ -200,10 +200,60 @@ new `jsonschema` showcase adapter to draw the documentation's schemas.
 - `npm audit`: 16 findings (8 moderate, 8 high) in devDependencies only (picomatch, through vite, vitest and npm-run-all2), none in production;
   there before this update, not addressed here.
 
+## Segment 8: JSON schema versions, Tier 1
+
+Goal: read schemas of drafts 4, 6, 7, 2019-09 and 2020-12 alike, in every layer (type inference, reflection, code generation), from `SPEC.md` §
+4 › Support for different JSON schema versions. Approach: a lenient superset, with no version detection: every draft difference Tier 1 covers can be
+told apart from the schema's structure, so `$schema` is not read. Tier 1 covers `definitions` / `#/definitions/<name>`, JSON pointer escapes in
+`$ref`s, draft 4's boolean exclusive bounds and a superset fragment type. Tuples (both forms), `dependencies` / `dependentRequired` /
+`dependentSchemas`, `$id` / `$anchor` / `$dynamicRef` / `$recursiveRef`, arbitrary JSON pointers, `unevaluated*`, `if` / `then` / `else` and draft
+3 stay on the roadmap.
+
+### Decisions (2026-12-28)
+
+- Approved as a plan segment ("Approve").
+- Lenient superset of drafts 4 to 2020-12, no version detection; Tier 1 only ("Just Tier 1 for now"). Takes the "Version detection at type
+  level" pitfall: avoided, as nothing reads `$schema`.
+- Q1-Q4, Q6-Q8 as recommended ("accept recommendations for rest"); Q5 option B ("Q5 (b)"):
+  - Q1: a schema with both `$defs` and `definitions` reads `$defs` only; its `#/definitions/X` refs are unresolved (`unknown`). Rejected: both
+    as separate sections (names would need a section), merging (a ref silently resolving to the other keyword's entry).
+  - Q2: nested `definitions` are forbidden, like nested `$defs` (`definitions?: never` on `JSONSchemaNotCollectionFragment`).
+  - Q3: a `$ref` is split at `/`, then each segment unescaped (`~1` → `/`, `~0` → `~`), in both layers; no percent-decoding (documented).
+    Pointers deeper than one definition stay unresolved.
+  - Q4: draft 4's boolean `exclusiveMinimum` / `exclusiveMaximum` are normalized to the draft 6+ form in the facet and its constraints (`true`
+    moves `minimum` / `maximum` to `exclusiveMinimum` / `exclusiveMaximum`, leaving it `undefined`; `false` is dropped), in both layers.
+  - Q5: the superset fragment type is renamed from `JSONSchema7` to `JSONSchema` everywhere (identifiers, comments, docs). Footprint accepted:
+    110 occurrences in 39 files. Both `JSONSchema7.ts` source files are renamed `JSONSchema.ts` ("JSONSchema.ts
+    (Recommended)"). Its only widening is `exclusiveMinimum` / `exclusiveMaximum` to `number | boolean`. The public alias
+    `TSSchemaJSONSchema` is unchanged.
+  - Q6: new fixtures `res/draft7.json` (`definitions`, `#/definitions/` refs) and `res/draft4.json` (boolean exclusive bounds, `id`,
+    `definitions`), and definition names needing escapes (`a/b`, `a~b`) added to `res/edge.json`.
+  - Q7: codegen emits `Schema['definitions']` in the `Models` type of a schema using `definitions`; no new export.
+  - Q8: keywords next to a `$ref` stay applied for every draft (drafts 4-7 say to ignore them); documented as a decision.
+
+### Steps
+
+1. Probe with `tsc` (working files): a draft 4 `as const` schema with a boolean `exclusiveMinimum`, and a `definitions`-only schema, against the
+   current constraints; and the template literal unescaping of `~0` / `~1` over a `$ref`.
+2. Rename `JSONSchema7` → `JSONSchema` (and both `JSONSchema7.ts` files to `JSONSchema.ts`), widening `exclusiveMinimum` / `exclusiveMaximum`. Green on its own.
+3. Type layer: a definitions utility (the record of `$defs`, else `definitions`) used wherever `['$defs']` is indexed today; `JSONSchemaCollection`
+   / `JSONSchemaFragmentIsCollection` / `JSONSchemaNotCollectionFragment` / `JSONSchemaDefinitionName` accepting either keyword (Q1, Q2); `$ref`
+   resolution of `#/$defs/` and `#/definitions/` with unescaping (Q3), in `ReferenceFragment.ts`, `TSSchemaProperty.ts`, `TSSchemaFragment.ts`.
+4. Runtime layer: the collection facet and `parseJSONSchema` / `JSONSchemaCollectionRootFragment` (leaving out the keyword read), the reference
+   facet (Q3), `PropertyPath.ts` and its type-level mirror, `TSSchemaReflection.ts`; the primitive type facet and `TSSchemaNumberConstraints`
+   normalizing exclusive bounds (Q4), with the type-level mirror.
+5. Codegen: `_isCollection` and the `Models` type (Q7), enum discovery through `reflect`.
+6. Fixtures (Q6), `npm run fixtures`; tests in every touched layer's `*.test.ts` / `*.test-d.ts` (runtime `expect`s paired with
+   `AssertTypeEquality`, `@ts-expect-error` negatives for Q2), purpose comments updated.
+7. Documentation: README (supported drafts, the superset approach and its limits: no percent-decoding, keywords next to `$ref` applied, both
+   keywords → `$defs`; Roadmap), `CONTRIBUTE.md` glossary (Collection, Definition, Root fragment), `AGENTS.md` (Layout file names, gotchas naming
+   `$defs` / `#/$defs/` / `JSONSchema7`), showcases, `SPEC.md` § 4.
+8. Check: `npm run ci` green; README samples which are not showcases checked by hand if touched.
+
 ## Future segments (not planned yet)
 
 From SPEC.md section 4, each to be planned when picked up: `properties` without `type: 'object'` (first), value validation, `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
-model generation, support for different JSON schema versions, loading from several files or URLs (sync or async).
+model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async).
 Also: per-layer README pages with live internal showcases (showroom proposal 12, deferred 2026-11-15).
 
 ## Known open issues
