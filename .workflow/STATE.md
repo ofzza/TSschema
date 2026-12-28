@@ -57,3 +57,5 @@ Nothing.
 - 2026-12-28: Segment 8 approved ("Approve"); files renamed `JSONSchema.ts` ("JSONSchema.ts (Recommended)").
 - 2026-12-28: Segment 8 implemented; notes in `PLAN.md` › Segment 8 › Implementation notes.
 - 2026-12-28: Segment 8 checkpoint approved ("Approve and commit").
+- 2026-12-28: Released `0.1.0-beta.1` to NPM from `develop` ("Continue anyway"; "0.1.0-beta.1"; dist-tags `beta` and `latest`, "beta +
+  latest").
