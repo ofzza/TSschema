@@ -19,6 +19,27 @@ import type { default as draft7Schema } from '../../res/sidecar/draft7.json';
 type JSONSchemaDraft7Collection = typeof draft7Schema;
 //   ^?
 
+import type { default as openapi3Schema } from '../../res/sidecar/openapi3.json';
+type JSONSchemaOpenAPI3Collection = typeof openapi3Schema;
+//   ^?
+
+/**
+ * OpenAPI 3 document whose model references another through a nullable `allOf`, as OpenAPI 3.0 generators write a nullable reference
+ */
+type _OpenAPI3NullableReferenceCollection = {
+  readonly openapi: '3.0.3';
+  readonly components: {
+    readonly schemas: {
+      readonly A: {
+        readonly type: 'object';
+        readonly properties: { readonly b: { readonly allOf: readonly [{ readonly $ref: '#/components/schemas/B' }]; readonly nullable: true } };
+        readonly required: readonly ['b'];
+      };
+      readonly B: { readonly type: 'object'; readonly properties: { readonly c: { readonly type: 'string' } }; readonly required: readonly ['c'] };
+    };
+  };
+};
+
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
  */
@@ -242,6 +263,22 @@ describe('TSSchemaProperty', () => {
         true,
       );
       expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaDraft7Collection, 'Person', 'stale.any'>>, unknown>).toBe(true);
+    });
+
+    it('Wraps a property addressed by a path through references into an OpenAPI 3 document, of `components.schemas`', () => {
+      // res/openapi3.json: OpenAPI 3.0 `nullable` properties infer "or null" (see PLAN.md › Segment 9 › Q4), and a path passes through a nullable `allOf`
+      // of a `$ref` like through any other `allOf`
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaOpenAPI3Collection, 'Animal', 'name'>>, string | null>).toBe(
+        true,
+      );
+      expect(
+        true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaOpenAPI3Collection, 'Animal', 'size'>>, 'small' | 'large' | null>,
+      ).toBe(true);
+      type CWrapper = TSSchemaProperty<_OpenAPI3NullableReferenceCollection, 'A', 'b.c'>;
+      expect(true satisfies AssertTypeEquality<CWrapper, TSSchemaProperty<_OpenAPI3NullableReferenceCollection, 'B', 'c'>>).toBe(true);
+      expect(
+        true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<_OpenAPI3NullableReferenceCollection, 'A', 'b'>>, { c: string } | null>,
+      ).toBe(true);
     });
 
     it('Wraps a property of, or addressed by a path through, the object branch of a type array, e.g. of a nullable model', () => {

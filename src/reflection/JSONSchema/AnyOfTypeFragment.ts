@@ -30,8 +30,8 @@ export class JSONSchemaAnyOfTypeFragmentFacet<
   public readonly anyOf: JSONSchemaNestedFragmentsFacets<TSchema, TFragment['anyOf']>;
 
   /**
-   * Whether this is the facet of an implicit `anyOf`, built by the router from the branches of a `type` array (see `createJSONSchemaFragmentFacets`), rather
-   * than an `anyOf` keyword of the fragment itself. The `fragment` of an implicit `anyOf` is the generated `anyOf` fragment, not the fragment it was
+   * Whether this is the facet of an implicit `anyOf`, built by the router from the branches of a `type` array, or of a nullable fragment (see
+   * `createJSONSchemaFragmentFacets`), rather than an `anyOf` keyword of the fragment itself. The `fragment` of an implicit `anyOf` is the generated `anyOf` fragment, not the fragment it was
    * built from.
    */
   public readonly implicit: boolean;
@@ -40,7 +40,7 @@ export class JSONSchemaAnyOfTypeFragmentFacet<
    * Parses a JSON schema any-of-types definition
    * @param fragment JSON fragment to parse
    * @param options Collection and name of the parsed fragment (see `JSONSchemaFragmentFacetOptions`), and whether it is an `implicit` `anyOf`, generated
-   * from the branches of a `type` array
+   * from the branches of a `type` array or a nullable fragment
    */
   public constructor(fragment: TFragment, options: JSONSchemaFragmentFacetOptions<TSchema, TName> & { implicit?: boolean } = {}) {
     super(fragment, options);

@@ -61,22 +61,23 @@ Terms are listed in the order they build on each other. Use them as defined here
   formats only, but allows custom ones of any type), so every kind of constraints has it. Parsed by the facet of that type, and held by its type
   descriptor's `constraints`.
   Never used by value type inference (see AGENTS.md › Constraints and annotations never change inferred value types).
-- **Annotation** - a keyword describing a fragment rather than constraining its values (`title`, `description`, `default`, `deprecated`, `examples`,
-  and the decorators; `$comment` is not exposed). Belongs to the position the fragment is used at, so it is read from the fragment itself, never
+- **Annotation** - a keyword describing a fragment rather than constraining its values (`title`, `description`, `default`, `deprecated`, `examples`
+  or OpenAPI's `example`, OpenAPI's `discriminator`, and the decorators; `$comment` is not exposed). Belongs to the position the fragment is used at, so it is read from the fragment itself, never
   through a `$ref`, and is no facet's: a reflection's `annotations` and a property descriptor's `annotations` (`TSSchemaAnnotations`, `Annotations.ts`).
 - **Decorator** - an entry of the `x-decorators` vendor keyword (`TSSchemaDecoratorDescriptor`): something applied to the type or property a fragment
   was generated from (e.g. a .NET attribute, as written by the sibling dotnetschema project), by its `name`, its `arguments` and its `properties`.
 - **Fragment** - any schema object within a schema, the schema included: a definition, a property's schema, an `anyOf` member, an array's `items`, ...
   The superterm of definition, root fragment and property (see [How the terms relate](#how-the-terms-relate)). _Not_ a `$defs` entry specifically:
   that is a definition.
-- **Collection** - a schema with `$defs` (or, in drafts 4 to 7, `definitions`), i.e. one defining named fragments. It reads exactly one of the two
-  keywords, `$defs` winning (`JSONSchemaDefinitionsKeyword`). _Unspecified collection_: the wide default type `JSONSchemaCollection`, standing for "no
+- **Collection** - a schema with `$defs` (or, in drafts 4 to 7 and Swagger 2.0, `definitions`), or an OpenAPI 3 document with `components.schemas`,
+  i.e. one defining named fragments. It reads exactly one of them, in this order, by its path (`JSONSchemaDefinitionsPath`: `$defs`, `definitions` or
+  `components/schemas`). _Unspecified collection_: the wide default type `JSONSchemaCollection`, standing for "no
   collection known".
-- **Definition** - a named fragment of a collection, i.e. an entry of its `$defs` (or `definitions`), addressed as `#/$defs/<definition name>` (or
-  `#/definitions/<definition name>`, its JSON pointer escapes unescaped). Its name is the **definition name** (`JSONSchemaDefinitionName`,
+- **Definition** - a named fragment of a collection, i.e. an entry of its `$defs` (or `definitions`, or `components.schemas`), addressed as
+  `#/$defs/<definition name>` (or `#/definitions/<definition name>`, `#/components/schemas/<definition name>`, its JSON pointer escapes unescaped). Its name is the **definition name** (`JSONSchemaDefinitionName`,
   `TSSchemaDefinitionName`).
-- **Root fragment** - a collection with its `$defs` and `definitions` left out (`JSONSchemaCollectionRootFragment`), or a schema with neither as is:
-  what `reflect` reflects.
+- **Root fragment** - a collection with its `$defs`, `definitions` and `components` left out (`JSONSchemaCollectionRootFragment`), or a schema with none
+  of them as is: what `reflect` reflects. For an OpenAPI document, the rest of the document, with no type keywords.
 - **Model** - a fragment of `type: 'object'` with `properties`. An object fragment without `properties` is _not_ a model.
 - **Property** - a named entry of a model's `properties`, and the fragment it names. Its name is the **property name**. Whether it is required is up to
   its model's `required` keyword, never the property itself.

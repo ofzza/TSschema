@@ -15,6 +15,10 @@ type JSONSchemaAssessmentModel = JSONSchemaFixtureCollection['$defs']['Assessmen
 type JSONSchemaAssessmentKindFragment = JSONSchemaFixtureCollection['$defs']['AssessmentKind'];
 //   ^?
 
+import type { default as openapi3Schema } from '../../res/sidecar/openapi3.json';
+type JSONSchemaOpenAPI3Collection = typeof openapi3Schema;
+//   ^?
+
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
  */
@@ -45,8 +49,9 @@ type _TypeArrayCollection = {
 
 describe('TSSchemaFragment', () => {
   // Wrapping a single fragment, given directly or addressed by definition name, unwrapping it, and getting its property names and value
-  // type. Uses the res/sidecar/schema.json fixture (imported through its sidecar for literal types) for realistic models and `$ref`s, and the
-  // inline _TypeArrayCollection for `type` arrays naming non primitive types. Type level only: each AssertTypeEquality is consumed through
+  // type. Uses the res/sidecar/schema.json fixture (imported through its sidecar for literal types) for realistic models and `$ref`s, the
+  // res/sidecar/openapi3.json fixture for an OpenAPI 3 document (definitions in `components.schemas`, `nullable`), and the inline _TypeArrayCollection
+  // for `type` arrays naming non primitive types. Type level only: each AssertTypeEquality is consumed through
   // `expect(true satisfies ...)` so both Vitest pools check it, and invalid names are asserted with `@ts-expect-error`.
   it('Imports the testing schema with literal types', () => {
     // Guards every other assertion: were the sidecar not picked up, the fixture would be widened (or `any`) and the equalities meaningless.
@@ -237,6 +242,18 @@ describe('TSSchemaFragment', () => {
       expect(
         true satisfies AssertTypeEquality<TSSchemaFragmentType<TSSchemaFragment<JSONSchemaFixtureCollection, 'AssessmentKind'>>, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7>,
       ).toBe(true);
+    });
+
+    it('Infers a type from a wrapper of a fragment of an OpenAPI 3 document', () => {
+      // res/openapi3.json: Pet is a `oneOf` of Cat and Dog, each an `allOf` of Animal and its own properties
+      type Pet = TSSchemaFragmentType<TSSchemaFragment<JSONSchemaOpenAPI3Collection, 'Pet'>>;
+      expect(true satisfies AssertTypeEquality<Pet['kind'], 'cat' | 'dog'>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Pet['name'], string | null>).toBe(true);
+      type Owner = TSSchemaFragmentType<TSSchemaFragment<JSONSchemaOpenAPI3Collection, 'Owner'>>;
+      expect(true satisfies AssertTypeEquality<Extract<Pet, { kind: 'dog' }>['owner'], Owner | null>).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaFragmentType<TSSchemaFragment<JSONSchemaOpenAPI3Collection, 'Size'>>, 'small' | 'large' | null>).toBe(
+        true,
+      );
     });
 
     it('Infers the type of the parent model from a model property wrapper', () => {

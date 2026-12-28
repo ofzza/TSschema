@@ -21,7 +21,7 @@ import type {
   JSONSchemaFragmentIsPrimitiveType,
   JSONSchemaDefinitionName,
   JSONSchemaDefinitions,
-  JSONSchemaDefinitionsKeyword,
+  JSONSchemaDefinitionsPath,
   JSONSchemaFragmentPropertyName,
   JSONSchemaFragmentType,
   JSONSchemaFragmentTypeBranch,
@@ -59,7 +59,8 @@ describe('Showcase', () => {
   describe('JSONSchema type utilities', () => {
     // Each nested describe shows one group of utilities; src/reflection/JSONSchema/_showcase.test.ts walks through their runtime mirror, the fragment facets.
     describe('Collections and their fragments', () => {
-      // Collections (CollectionFragment.ts): telling one apart, its definitions and their names, from `$defs` or a draft 4 to 7 `definitions`.
+      // Collections (CollectionFragment.ts): telling one apart, its definitions and their names, from `$defs`, a draft 4 to 7 (or Swagger 2.0) `definitions`,
+      // or an OpenAPI 3 document's `components.schemas`.
       it('Tells a collection (a schema with $defs) apart from a fragment, and gets its definition names', () => {
         type IsCollection = JSONSchemaFragmentIsCollection<Schema>;
         //   ^?
@@ -77,10 +78,10 @@ describe('Showcase', () => {
 
       it('Reads the definitions of a draft 4 to 7 collection from `definitions`, unless it has `$defs`', () => {
         type Draft7 = { readonly definitions: { readonly Role: { readonly enum: readonly ['student', 'teacher'] } } };
-        type Keyword = JSONSchemaDefinitionsKeyword<Draft7>;
+        type Path = JSONSchemaDefinitionsPath<Draft7>;
         //   ^?
-        // Keyword: 'definitions'
-        expect(true satisfies AssertTypeEquality<Keyword, 'definitions'>).toBe(true);
+        // Path: 'definitions'
+        expect(true satisfies AssertTypeEquality<Path, 'definitions'>).toBe(true);
         type Definitions = JSONSchemaDefinitions<Draft7>;
         //   ^?
         // Definitions: { readonly Role: { readonly enum: readonly ['student', 'teacher'] } }
@@ -89,6 +90,22 @@ describe('Showcase', () => {
         //   ^?
         // Both: 'Person' | 'Role'
         expect(true satisfies AssertTypeEquality<Both, 'Person' | 'Role'>).toBe(true);
+      });
+
+      it('Reads the definitions of an OpenAPI 3 document from `components.schemas`', () => {
+        // The path is the JSON pointer of the definitions, so `#/components/schemas/<name>` references a definition
+        type OpenAPI = {
+          readonly openapi: '3.0.3';
+          readonly components: { readonly schemas: { readonly Role: { readonly type: 'string'; readonly enum: readonly ['student', 'teacher'] } } };
+        };
+        type Path = JSONSchemaDefinitionsPath<OpenAPI>;
+        //   ^?
+        // Path: 'components/schemas'
+        expect(true satisfies AssertTypeEquality<Path, 'components/schemas'>).toBe(true);
+        type FragmentName = JSONSchemaDefinitionName<OpenAPI>;
+        //   ^?
+        // FragmentName: 'Role'
+        expect(true satisfies AssertTypeEquality<FragmentName, 'Role'>).toBe(true);
       });
     });
 

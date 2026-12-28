@@ -21,6 +21,9 @@ type JSONSchemaDraft7Collection = typeof draft7Schema;
 import type { default as edgeSchema } from '../../../res/sidecar/edge.json';
 type JSONSchemaEdgeCollection = typeof edgeSchema;
 //   ^?
+import type { default as openapi3Schema } from '../../../res/sidecar/openapi3.json';
+type JSONSchemaOpenAPI3Collection = typeof openapi3Schema;
+//   ^?
 
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
@@ -50,9 +53,10 @@ describe('JSONSchema', () => {
     // Each file in this directory holds the tests of one fragment kind under this describe.
     describe('$Ref fragment', () => {
       // JSONSchemaReferenceFragment / JSONSchemaFragmentIsReference, the value type JSONSchemaReferenceFragmentType, resolving `#/$defs/<name>` (or
-      // `#/definitions/<name>`) against a collection, and the JSONSchemaReferenceDefinitionName / JSONSchemaUnescapedPointerSegment utilities it resolves
-      // with. Tested at type level only, against the res/schema.json fixture (whose models reference each other and enums), res/draft7.json (a collection
-      // of `definitions`), res/edge.json (definition names needing JSON pointer escapes) and a small inline recursive collection, by AssertTypeEquality and
+      // `#/definitions/<name>`, or `#/components/schemas/<name>`) against a collection, and the JSONSchemaReferenceDefinitionName /
+      // JSONSchemaUnescapedPointerSegment utilities it resolves with. Tested at type level only, against the res/schema.json fixture (whose models reference
+      // each other and enums), res/draft7.json (a collection of `definitions`), res/openapi3.json (an OpenAPI 3 document, of `components.schemas`),
+      // res/edge.json (definition names needing JSON pointer escapes) and a small inline recursive collection, by AssertTypeEquality and
       // AssertTypeAssignable.
       it('Detects a reference', () => {
         const _refTypeFragment = { $ref: '#/$defs/Assessment' } as const;
@@ -114,6 +118,25 @@ describe('JSONSchema', () => {
         type Person = JSONSchemaReferenceFragmentType<{ $ref: '#/definitions/Person' }, JSONSchemaDraft7Collection>;
         expect(true satisfies AssertTypeEquality<Person['stale'], unknown>).toBe(true);
         expect(true satisfies AssertTypeEquality<JSONSchemaReferenceFragmentType<{ $ref: '#/$defs/Role' }, JSONSchemaDraft7Collection>, unknown>).toBe(true);
+      });
+
+      it('Resolves a reference into an OpenAPI 3 document, of `components.schemas`', () => {
+        type Owner = JSONSchemaReferenceFragmentType<{ $ref: '#/components/schemas/Owner' }, JSONSchemaOpenAPI3Collection>;
+        expect(true satisfies AssertTypeEquality<Owner, { name: string; email: string | null }>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/components/schemas/Owner', JSONSchemaOpenAPI3Collection>, 'Owner'>).toBe(
+          true,
+        );
+        // A reference to another path, or deeper than a definition, points to nothing
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/definitions/Owner', JSONSchemaOpenAPI3Collection>, never>).toBe(true);
+        expect(
+          true satisfies AssertTypeEquality<
+            JSONSchemaReferenceDefinitionName<'#/components/schemas/Owner/properties/name', JSONSchemaOpenAPI3Collection>,
+            never
+          >,
+        ).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/components/responses/Owner', JSONSchemaOpenAPI3Collection>, never>).toBe(
+          true,
+        );
       });
 
       it('Resolves a reference whose definition name needs JSON pointer escapes', () => {

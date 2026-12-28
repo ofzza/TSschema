@@ -18,10 +18,16 @@ export {
   type JSONSchemaKeyword,
   type JSONSchemaKeywordValueType,
 } from './JSONSchema.js';
-export { JSONSchemaCollectionFragmentFacet, getJSONSchemaDefinitionsKeyword, type JSONSchemaCollectionParsedFragment } from './CollectionFragment.js';
+export {
+  JSONSchemaCollectionFragmentFacet,
+  getJSONSchemaDefinitions,
+  getJSONSchemaDefinitionsPath,
+  type JSONSchemaCollectionParsedFragment,
+} from './CollectionFragment.js';
 export {
   JSONSchemaFragmentFacet,
   getJSONSchemaFragmentTypeBranches,
+  getJSONSchemaNullableFragmentBranches,
   type JSONSchemaCollectionRootFragment,
   type JSONSchemaFragmentFacetOptions,
 } from './Fragment.js';

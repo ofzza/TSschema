@@ -13,9 +13,15 @@ export type {
   JSONSchemaFragmentIsNotCollection,
   JSONSchemaNotCollectionFragment,
   JSONSchemaDefinitions,
-  JSONSchemaDefinitionsKeyword,
+  JSONSchemaDefinitionsPath,
 } from './CollectionFragment.js';
-export type { JSONSchemaFragmentType, JSONSchemaFragmentTypeBranch } from './Fragment.js';
+export type {
+  JSONSchemaFragmentType,
+  JSONSchemaFragmentTypeBranch,
+  JSONSchemaNullableFragment,
+  JSONSchemaFragmentIsNullable,
+  JSONSchemaNotNullableFragment,
+} from './Fragment.js';
 export type { JSONSchemaModelFragment, JSONSchemaFragmentIsModel, JSONSchemaFragmentPropertyName, JSONSchemaModelFragmentType } from './ModelFragment.js';
 export type { JSONSchemaConstFragment, JSONSchemaFragmentIsConst, JSONSchemaConstFragmentType } from './ConstFragment.js';
 export type { JSONSchemaEnumFragment, JSONSchemaFragmentIsEnum, JSONSchemaEnumFragmentType } from './EnumFragment.js';

@@ -12,6 +12,7 @@ import {
 
 import { default as draft7Schema } from '../../../res/sidecar/draft7.json';
 import { default as edgeSchema } from '../../../res/sidecar/edge.json';
+import { default as openapi3Schema } from '../../../res/sidecar/openapi3.json';
 
 /**
  * Small collection, used in the tests below: references resolving to a fragment, recursively, and not resolving at all
@@ -37,7 +38,8 @@ describe('Reflection', () => {
       // JSONSchemaReferenceFragmentFacet: its static `is` (the runtime JSONSchemaFragmentIsReference), the `refName` parsed on construction, the `ref` facets
       // resolved against the collection on access, and the type-only `Type`. Facets are taken from a JSONSchemaCollectionFragmentFacet parsing the small inline
       // collection above, whose references resolve, recurse, or do not resolve (missing, external, a JSON pointer), and from res/draft7.json (references into
-      // `definitions`, and one naming `$defs`) and res/edge.json (definition names needing JSON pointer escapes); and unescapeJSONSchemaPointerSegment. Each
+      // `definitions`, and one naming `$defs`), res/openapi3.json (references into `components.schemas`) and res/edge.json (definition names needing JSON
+      // pointer escapes); and unescapeJSONSchemaPointerSegment. Each
       // runtime `expect` on a parsed value is paired with an AssertTypeEquality on its static type.
       it('Detects a reference', () => {
         expect(JSONSchemaReferenceFragmentFacet.is({ $ref: '#/$defs/Role' })).toBe(true);
@@ -77,6 +79,21 @@ describe('Reflection', () => {
         expect(true satisfies AssertTypeEquality<typeof mentor.refName, 'Person'>).toBe(true);
         expect(person.properties.role[0].refName).toBe('Role');
         expect(true satisfies AssertTypeEquality<(typeof person.properties.role)[0]['refName'], 'Role'>).toBe(true);
+      });
+
+      it('Gets the name of a fragment of an OpenAPI 3 document, of `components.schemas`', () => {
+        const collection = new JSONSchemaCollectionFragmentFacet(openapi3Schema);
+        const animal = collection.$defs.Animal[0];
+        expect(animal).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+        const [size] = animal.properties.size;
+        expect(size.refName).toBe('Size');
+        expect(size.ref).toBe(collection.$defs.Size);
+        expect(true satisfies AssertTypeEquality<typeof size.refName, 'Size'>).toBe(true);
+        // A reference to another path, or deeper than a definition, points to nothing
+        const other = new JSONSchemaCollectionFragmentFacet({
+          components: { schemas: { A: { $ref: '#/definitions/B' }, B: { $ref: '#/components/schemas/A/properties/x' } } },
+        } as const);
+        expect([other.$defs.A[0].refName, other.$defs.B[0].refName]).toEqual([undefined, undefined]);
       });
 
       it('Gets no name for a reference naming the keyword the collection does not read', () => {

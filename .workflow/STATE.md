@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Implementation stage, `PLAN.md` › Segment 9: OpenAPI compatibility, Tiers 1 and 2, approved. Next step: its step 1 (probes).
+Segment 9 (OpenAPI compatibility, Tiers 1 and 2) implemented and committed. Next step: pick the next item from `PLAN.md` › Future segments.
 
 ## Open questions
 
@@ -63,3 +63,7 @@ Nothing.
   roadmap item"); Segment 9 (Tiers 1 and 2) drafted.
 - 2026-12-28: Segment 9 choices answered: "Accept all (Recommended)" (Q1-Q12).
 - 2026-12-28: `SPEC.md` § 4 › OpenAPI compatibility and Segment 9 approved ("Approve both"), on `develop`.
+- 2026-12-28: Stop and report: a probe file was copied into `src/__probe.ts` (Working files) and deleted; resumed ("Delete it, resume").
+- 2026-12-28: Reflect constraint widened for OpenAPI documents ("Widen constraint (Rec.)"); recorded in `PLAN.md` › Segment 9 › Decisions.
+- 2026-12-28: Segment 9 implemented; notes in `PLAN.md` › Segment 9 › Implementation notes.
+- 2026-12-28: Segment 9 checkpoint approved ("Commit and push").

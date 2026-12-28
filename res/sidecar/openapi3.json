@@ -1,0 +1,60 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "openapi3", "version": "1.0.0" },
+  "paths": {
+    "/pets/{id}": {
+      "get": {
+        "operationId": "getPet",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "A pet", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "description": "A cat or a dog, told apart by its kind",
+        "oneOf": [{ "$ref": "#/components/schemas/Cat" }, { "$ref": "#/components/schemas/Dog" }],
+        "discriminator": { "propertyName": "kind", "mapping": { "cat": "#/components/schemas/Cat", "dog": "#/components/schemas/Dog" } }
+      },
+      "Animal": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "minimum": 0, "exclusiveMinimum": true },
+          "kind": { "type": "string" },
+          "name": { "type": "string", "maxLength": 50, "nullable": true, "example": "Tom" },
+          "size": { "$ref": "#/components/schemas/Size" }
+        },
+        "required": ["id", "kind", "name"]
+      },
+      "Cat": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Animal" },
+          { "type": "object", "properties": { "kind": { "type": "string", "enum": ["cat"] }, "lives": { "type": "integer" } }, "required": ["kind"] }
+        ]
+      },
+      "Dog": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Animal" },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string", "enum": ["dog"] },
+              "owner": { "description": "Who walks the dog", "allOf": [{ "$ref": "#/components/schemas/Owner" }], "nullable": true }
+            },
+            "required": ["kind", "owner"]
+          }
+        ]
+      },
+      "Owner": {
+        "type": "object",
+        "properties": { "name": { "type": "string" }, "email": { "type": "string", "format": "email", "nullable": true } },
+        "required": ["name", "email"]
+      },
+      "Size": { "type": "string", "enum": ["small", "large"], "nullable": true },
+      "Status": { "type": "string", "enum": ["available", "sold"] }
+    }
+  }
+}

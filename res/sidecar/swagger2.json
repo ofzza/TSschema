@@ -1,0 +1,29 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "swagger2", "version": "1.0.0" },
+  "paths": {
+    "/pets": {
+      "get": {
+        "responses": { "200": { "description": "The pets", "schema": { "type": "array", "items": { "$ref": "#/definitions/Pet" } } } }
+      }
+    }
+  },
+  "definitions": {
+    "Pet": {
+      "type": "object",
+      "discriminator": "petType",
+      "properties": {
+        "name": { "type": "string", "x-nullable": true },
+        "petType": { "type": "string" },
+        "tag": { "type": "string", "example": "friendly" }
+      },
+      "required": ["name", "petType"]
+    },
+    "Cat": {
+      "allOf": [
+        { "$ref": "#/definitions/Pet" },
+        { "type": "object", "properties": { "huntingSkill": { "type": "string", "enum": ["lazy", "aggressive"] } }, "required": ["huntingSkill"] }
+      ]
+    }
+  }
+}

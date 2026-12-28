@@ -14,6 +14,7 @@ import type {
   JSONSchemaFragmentType,
   JSONSchemaFragmentTypeBranch,
   JSONSchemaNotCollectionFragment,
+  JSONSchemaNotNullableFragment,
 } from '../../schema/JSONSchema/index.js';
 import type { JSONSchemaCollectionFragmentFacet } from './CollectionFragment.js';
 import { isJSONSchemaPrimitiveTypeName } from './JSONSchema.js';
@@ -126,11 +127,34 @@ export function getJSONSchemaFragmentTypeBranches<TFragment extends JSONSchemaNo
 }
 
 /**
- * Gets the root fragment of a JSON schema collection, i.e. the collection with its `$defs` and `definitions` left out (both, as a `definitions` next
- * to `$defs` is ignored, see `JSONSchemaDefinitionsKeyword`)
+ * Splits a fragment flagged nullable (OpenAPI's `nullable: true`, or Swagger 2.0's `x-nullable: true`) into the branches it accepts: the fragment
+ * without its nullable flags, and `{ type: 'null' }`. The runtime counterpart of `JSONSchemaNullableFragment` / `JSONSchemaNotNullableFragment`.
+ * @param fragment JSON fragment to split
+ * @returns Branches of the fragment, or `undefined` if it is not flagged nullable
+ */
+export function getJSONSchemaNullableFragmentBranches<TFragment extends JSONSchemaNotCollectionFragment>(
+  fragment: TFragment,
+): [JSONSchemaNotNullableFragment<TFragment>, { type: 'null' }] | undefined {
+  const flags = fragment as { nullable?: unknown; 'x-nullable'?: unknown };
+  if (flags?.nullable !== true && flags?.['x-nullable'] !== true) return undefined;
+  const { nullable: _nullable, 'x-nullable': _xNullable, ...rest } = flags;
+  return [rest as JSONSchemaNotNullableFragment<TFragment>, { type: 'null' }];
+}
+
+/**
+ * Gets the root fragment of a JSON schema collection, i.e. the collection with its `$defs`, `definitions` and `components` left out (all of them, as
+ * only one is read, see `JSONSchemaDefinitionsPath`, and the others are no fragments). For an OpenAPI document, that is the document's other
+ * members (`openapi`, `info`, `paths`, ...), none of them a JSON schema keyword: sharing no keyword with the all optional `JSONSchema` type, they are
+ * not assignable to it, so they are intersected with the fragment type, which leaves a fragment with no keywords it reads (no facets, `unknown`).
  */
 export type JSONSchemaCollectionRootFragment<TSchema extends JSONSchemaCollection> =
-  Omit<TSchema, '$defs' | 'definitions'> extends infer F extends JSONSchemaNotCollectionFragment ? F : never;
+  Omit<TSchema, '$defs' | 'definitions' | 'components'> extends infer F
+    ? // A fragment
+      F extends JSONSchemaNotCollectionFragment
+      ? F
+      : // Members sharing no keyword with a fragment (an OpenAPI document's)
+        F & JSONSchemaNotCollectionFragment
+    : never;
 
 /**
  * Infers the value type of a parsed fragment: of its root fragment for a collection, of the fragment itself otherwise

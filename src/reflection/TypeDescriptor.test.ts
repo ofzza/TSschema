@@ -25,6 +25,7 @@ import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from '../s
 import { default as draft4JsonSchema } from '../../res/sidecar/draft4.json';
 import { default as enumJsonSchema } from '../../res/sidecar/enum.json';
 import { default as jsonSchema } from '../../res/sidecar/schema.json';
+import { default as openapi3JsonSchema } from '../../res/sidecar/openapi3.json';
 
 /**
  * Describes a schema with no `$defs` at runtime, and infers its descriptor at type level
@@ -86,6 +87,7 @@ type _NoAnnotations = {
   readonly deprecated: undefined;
   readonly examples: undefined;
   readonly decorators: readonly [];
+  readonly discriminator: undefined;
 };
 
 /**
@@ -96,8 +98,8 @@ type _String = TSSchemaPrimitiveTypeDescriptor<'string', false, _NoStringConstra
 describe('Reflection', () => {
   // Type descriptors (TypeDescriptor.ts): getTSSchemaTypeDescriptor, building one from a fragment's facets, and its type-level mirror TSSchemaTypeDescriptorOf.
   // Most cases describe an inline fragment with `_describe` (parsed with no collection, and inferred under the unspecified collection), asserting the runtime
-  // descriptor with `toEqual` next to an `AssertTypeEquality` on its inferred type. References use the recursive `_schema` collection above, and named enums
-  // the res/sidecar/enum.json and schema.json fixtures.
+  // descriptor with `toEqual` next to an `AssertTypeEquality` on its inferred type. References use the recursive `_schema` collection above, named enums
+  // the res/sidecar/enum.json and schema.json fixtures, and OpenAPI 3.0 `nullable` fragments the res/sidecar/openapi3.json fixture.
   describe('TypeDescriptor', () => {
     // The runtime builder with its inferred types, then what only the type-level mirror does.
     describe('getTSSchemaTypeDescriptor', () => {
@@ -267,6 +269,49 @@ describe('Reflection', () => {
             TSSchemaAnyOfTypeDescriptor<ReadonlyArray<_String | TSSchemaPrimitiveTypeDescriptor<'integer', false, _NoNumberConstraints>>, true, true>
           >,
         ).toBe(true);
+      });
+
+      it('Extracts an OpenAPI nullable flag into the nullable flag of the rest, keeping its constraints', () => {
+        // A fragment flagged nullable parses as an implicit anyOf of the fragment without its flags and `null` (see PLAN.md › Segment 9 › Q4), whose `null`
+        // member is extracted like any other.
+        const string = _describe({ type: 'string', maxLength: 3, nullable: true });
+        expect(string).toEqual({ kind: 'primitive', type: 'string', constraints: { ..._noStringConstraints, maxLength: 3 }, nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof string.nullable, true>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof string.constraints.maxLength, 3>).toBe(true);
+
+        const integer = _describe({ type: 'integer', 'x-nullable': true });
+        expect(integer).toEqual({ kind: 'primitive', type: 'integer', constraints: _noNumberConstraints, nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof integer, TSSchemaPrimitiveTypeDescriptor<'integer', true, _NoNumberConstraints>>).toBe(true);
+
+        // An enum not listing `null` still accepts it
+        const enumeration = _describe({ type: 'string', enum: ['a', 'b'], nullable: true });
+        expect(enumeration).toEqual({ kind: 'enum', values: ['a', 'b'], names: ['a', 'b'], nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof enumeration.nullable, true>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof enumeration.values, readonly ['a', 'b']>).toBe(true);
+
+        expect(_describe({ type: 'string', nullable: false })).toEqual({
+          kind: 'primitive',
+          type: 'string',
+          constraints: _noStringConstraints,
+          nullable: false,
+        });
+      });
+
+      it('Describes the nullable definitions and properties of an OpenAPI 3 document', () => {
+        // res/openapi3.json: Size is a nullable enum; Animal.size references it, and stays not nullable itself, as `nullable` is never derived from a
+        // reference's target (see AGENTS.md › null is a flag (nullable), never an alternative); Dog's owner is a nullable `allOf` of a single reference
+        const collection = parseJSONSchemaCollection(openapi3JsonSchema);
+        const size = getTSSchemaTypeDescriptor(collection.$defs.Size);
+        expect(size).toEqual({ kind: 'enum', values: ['small', 'large'], names: ['small', 'large'], nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof size.nullable, true>).toBe(true);
+        const animal = getTSSchemaTypeDescriptor(collection.$defs.Animal);
+        expect([animal.properties.size.type.kind, animal.properties.size.type.nullable]).toEqual(['reference', false]);
+        expect(animal.properties.name.type).toMatchObject({ kind: 'primitive', type: 'string', nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof animal.properties.name.type.nullable, true>).toBe(true);
+        const dog = collection.$defs.Dog[0];
+        const owner = getTSSchemaTypeDescriptor(dog.allOf[1][0].properties.owner);
+        expect(owner).toMatchObject({ kind: 'allOf', nullable: true });
+        expect(owner.kind === 'allOf' && owner.members[0]).toMatchObject({ kind: 'reference', name: 'Owner', nullable: false });
       });
 
       it('Extracts null from an anyOf into the nullable flag of the rest', () => {

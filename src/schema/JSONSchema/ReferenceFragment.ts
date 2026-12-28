@@ -7,7 +7,7 @@ import type {
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
   JSONSchemaDefinitions,
-  JSONSchemaDefinitionsKeyword,
+  JSONSchemaDefinitionsPath,
   JSONSchemaNotCollectionFragment,
 } from './CollectionFragment.js';
 import type { JSONSchemaFragmentType } from './Fragment.js';
@@ -33,13 +33,14 @@ type _ReplaceAll<TString extends string, TFrom extends string, TTo extends strin
  */
 export type JSONSchemaUnescapedPointerSegment<T extends string> = _ReplaceAll<_ReplaceAll<T, '~1', '/'>, '~0', '~'>;
 /**
- * Gets the name of the definition a `$ref` points to in a JSON schema collection: a `#/$defs/<name>` or `#/definitions/<name>` reference, whichever
- * keyword the collection keeps its definitions in (see `JSONSchemaDefinitionsKeyword`), with a single, unescaped pointer segment naming one of its
- * definitions. Any other reference (a deeper pointer, the other keyword, a missing definition, an unspecified `string`) infers `never`.
+ * Gets the name of the definition a `$ref` points to in a JSON schema collection: a `#/$defs/<name>`, `#/definitions/<name>` or
+ * `#/components/schemas/<name>` reference, whichever path the collection keeps its definitions at (see `JSONSchemaDefinitionsPath`), with a single,
+ * unescaped pointer segment naming one of its definitions. Any other reference (a deeper pointer, another path, a missing definition, an
+ * unspecified `string`) infers `never`.
  */
 export type JSONSchemaReferenceDefinitionName<TRef extends string, TSchemaCollection extends JSONSchemaCollection = JSONSchemaCollection> =
   // Reference into the collection's definitions
-  TRef extends `#/${JSONSchemaDefinitionsKeyword<TSchemaCollection>}/${infer TSegment}`
+  TRef extends `#/${JSONSchemaDefinitionsPath<TSchemaCollection>}/${infer TSegment}`
     ? // A deeper pointer: not a definition
       TSegment extends `${string}/${string}`
       ? never
@@ -50,9 +51,9 @@ export type JSONSchemaReferenceDefinitionName<TRef extends string, TSchemaCollec
     : // Any other reference
       never;
 /**
- * Infers a value type from a JSON schema reference definition, by resolving a `#/$defs/<name>` (or `#/definitions/<name>`) reference against the given
- * schema collection (see `JSONSchemaReferenceDefinitionName`). Any other reference, or a reference to a definition missing from the collection, places
- * no constraint and infers `unknown`.
+ * Infers a value type from a JSON schema reference definition, by resolving a `#/$defs/<name>` (or `#/definitions/<name>`, or
+ * `#/components/schemas/<name>`) reference against the given schema collection (see `JSONSchemaReferenceDefinitionName`). Any other reference, or a
+ * reference to a definition missing from the collection, places no constraint and infers `unknown`.
  */
 export type JSONSchemaReferenceFragmentType<
   T extends JSONSchemaNotCollectionFragment,

@@ -163,24 +163,34 @@ function _renderType(value: unknown, indent: string = ''): string {
 }
 
 /**
- * Checks if a JSON value is a JSON schema collection (an object with a `$defs` or a `definitions` object)
+ * Checks if a JSON value is a JSON schema collection (an object with a `$defs` or a `definitions` object, or a `components` object with a `schemas`
+ * object)
  *
  * @param json JSON value to check
  * @returns If the value is a JSON schema collection
  */
 function _isCollection(json: unknown): json is Record<string, unknown> {
-  return _getDefinitionsKeyword(json) !== undefined;
+  return _getDefinitionsPath(json) !== undefined;
 }
 
 /**
- * Gets the keyword a JSON schema collection keeps its definitions in: `$defs` if it has a `$defs` object, which wins over any `definitions`, or else
- * `definitions` (as `JSONSchemaDefinitionsKeyword` does)
+ * Gets the path a JSON schema collection keeps its definitions at, as its keys from the root: `$defs` if it has a `$defs` object, else `definitions`
+ * if it has a `definitions` object, else `components`, `schemas` if it has a `components` object with a `schemas` object (as
+ * `JSONSchemaDefinitionsPath` does)
  *
  * @param json JSON value to check
- * @returns Keyword the definitions are kept in, or `undefined` if the value is no collection
+ * @returns Keys the definitions are kept at, or `undefined` if the value is no collection
  */
-function _getDefinitionsKeyword(json: unknown): '$defs' | 'definitions' | undefined {
-  return !_isObject(json) ? undefined : _isObject(json.$defs) ? '$defs' : _isObject(json.definitions) ? 'definitions' : undefined;
+function _getDefinitionsPath(json: unknown): string[] | undefined {
+  return !_isObject(json)
+    ? undefined
+    : _isObject(json.$defs)
+      ? ['$defs']
+      : _isObject(json.definitions)
+        ? ['definitions']
+        : _isObject(json.components) && _isObject(json.components.schemas)
+          ? ['components', 'schemas']
+          : undefined;
 }
 
 /**
@@ -314,12 +324,13 @@ function _renderModels(json: unknown, enumNames: Set<string> = new Set()): strin
     return `\nexport type Model = TSSchemaType<Schema>;\n`;
   }
   // Collection: a map of all models, and an alias per model
-  const keyword = _getDefinitionsKeyword(json) as '$defs' | 'definitions';
-  const aliases = Object.keys(json[keyword] as Record<string, unknown>)
+  const path = _getDefinitionsPath(json) as string[];
+  const definitions = path.reduce((value: any, key) => value[key], json) as Record<string, unknown>;
+  const aliases = Object.keys(definitions)
     .filter((name) => _isUsableName(name) && !enumNames.has(name))
     .map((name) => `export type ${name} = Models[${JSON.stringify(name)}];\n`)
     .join('');
-  return `\nexport type Models = { [K in keyof Schema['${keyword}'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };\n${aliases}`;
+  return `\nexport type Models = { [K in keyof Schema${path.map((key) => `['${key}']`).join('')} & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };\n${aliases}`;
 }
 
 /**

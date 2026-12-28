@@ -1,9 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import type { AssertTypeEquality } from '@ofzza/tsstd';
-import { getTSSchemaAnnotations, type TSSchemaAnnotations, type TSSchemaAnnotationsOf, type TSSchemaDecoratorDescriptor } from './Annotations.js';
+import {
+  getTSSchemaAnnotations,
+  type TSSchemaAnnotations,
+  type TSSchemaAnnotationsOf,
+  type TSSchemaDecoratorDescriptor,
+  type TSSchemaDiscriminatorDescriptor,
+} from './Annotations.js';
 import type { JSONSchemaNotCollectionFragment } from '../schema/JSONSchema/index.js';
 
 import { default as jsonSchema } from '../../res/sidecar/schema.json';
+import { default as openapi3Schema } from '../../res/sidecar/openapi3.json';
+import { default as swagger2Schema } from '../../res/sidecar/swagger2.json';
 
 /**
  * Reads the annotations of an inline fragment at runtime, and infers them at type level
@@ -13,13 +21,14 @@ function _annotations<const TFragment>(fragment: TFragment): TSSchemaAnnotations
 }
 
 describe('Reflection', () => {
-  // Annotations (Annotations.ts): getTSSchemaAnnotations, reading a fragment's `title`, `description`, `default`, `deprecated`, `examples` and its decorators
-  // (`x-decorators`), and its type-level mirror TSSchemaAnnotationsOf. Inline fragments (read with `_annotations`) cover each annotation and malformed
-  // values, and the res/sidecar/schema.json fixture the decorators the sibling dotnetschema project generates from .NET attributes. Each runtime `expect` is
+  // Annotations (Annotations.ts): getTSSchemaAnnotations, reading a fragment's `title`, `description`, `default`, `deprecated`, `examples` (or OpenAPI's
+  // `example`), its decorators (`x-decorators`) and its OpenAPI `discriminator`, and its type-level mirror TSSchemaAnnotationsOf. Inline fragments (read
+  // with `_annotations`) cover each annotation and malformed values, the res/sidecar/schema.json fixture the decorators the sibling dotnetschema project
+  // generates from .NET attributes, and res/sidecar/openapi3.json / swagger2.json both forms of discriminators. Each runtime `expect` is
   // paired with an AssertTypeEquality on the literal type inferred for it.
   describe('Annotations', () => {
     describe('getTSSchemaAnnotations', () => {
-      // One case per annotation, then decorators: their shapes as generated, and entries left out.
+      // One case per annotation, then decorators: their shapes as generated, and entries left out; then the OpenAPI `example` and `discriminator`.
       it('Reads every annotation of a fragment', () => {
         const annotations = _annotations({
           type: 'integer',
@@ -40,6 +49,7 @@ describe('Reflection', () => {
               readonly deprecated: true;
               readonly examples: readonly [1, 2];
               readonly decorators: readonly [];
+              readonly discriminator: undefined;
             }
           >,
         ).toBe(true);
@@ -54,6 +64,7 @@ describe('Reflection', () => {
           deprecated: undefined,
           examples: undefined,
           decorators: [],
+          discriminator: undefined,
         });
         expect(true satisfies AssertTypeEquality<typeof annotations.title, undefined>).toBe(true);
         expect(true satisfies AssertTypeEquality<typeof annotations.decorators, readonly []>).toBe(true);
@@ -134,6 +145,54 @@ describe('Reflection', () => {
         expect(getTSSchemaAnnotations({ 'x-decorators': 'none' } as any).decorators).toEqual([]);
       });
 
+      it('Reads an OpenAPI example as the single example, unless there are examples', () => {
+        // See PLAN.md › Segment 9 › Q8
+        const example = _annotations({ type: 'string', example: 'Tom' });
+        expect(example.examples).toEqual(['Tom']);
+        expect(true satisfies AssertTypeEquality<typeof example.examples, readonly ['Tom']>).toBe(true);
+        const both = _annotations({ type: 'string', example: 'Tom', examples: ['Jerry'] });
+        expect(both.examples).toEqual(['Jerry']);
+        expect(true satisfies AssertTypeEquality<typeof both.examples, readonly ['Jerry']>).toBe(true);
+        const falsy = _annotations({ type: 'integer', example: 0 });
+        expect(falsy.examples).toEqual([0]);
+        // `examples` which are not an array are left out, as before, so `example` is read instead
+        expect(getTSSchemaAnnotations({ examples: 'a', example: 'b' } as any).examples).toEqual(['b']);
+      });
+
+      it('Reads an OpenAPI 3 discriminator, with its mapping', () => {
+        const discriminator = _annotations(openapi3Schema.components.schemas.Pet).discriminator;
+        expect(discriminator).toEqual({
+          propertyName: 'kind',
+          mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' },
+        });
+        expect(
+          true satisfies AssertTypeEquality<
+            typeof discriminator,
+            TSSchemaDiscriminatorDescriptor<'kind', { readonly cat: '#/components/schemas/Cat'; readonly dog: '#/components/schemas/Dog' }>
+          >,
+        ).toBe(true);
+      });
+
+      it('Reads a Swagger 2.0 discriminator, the property name alone, with an empty mapping', () => {
+        const discriminator = _annotations(swagger2Schema.definitions.Pet).discriminator;
+        expect(discriminator).toEqual({ propertyName: 'petType', mapping: {} });
+        expect(true satisfies AssertTypeEquality<typeof discriminator, TSSchemaDiscriminatorDescriptor<'petType', {}>>).toBe(true);
+      });
+
+      it('Reads a discriminator with no mapping, or one which is not an object, with an empty mapping, and leaves out any other', () => {
+        const noMapping = _annotations({ discriminator: { propertyName: 'kind' } });
+        expect(noMapping.discriminator).toEqual({ propertyName: 'kind', mapping: {} });
+        expect(true satisfies AssertTypeEquality<typeof noMapping.discriminator, TSSchemaDiscriminatorDescriptor<'kind', {}>>).toBe(true);
+        expect(getTSSchemaAnnotations({ discriminator: { propertyName: 'kind', mapping: [] } } as any).discriminator).toEqual({
+          propertyName: 'kind',
+          mapping: {},
+        });
+        const malformed = _annotations({ discriminator: { mapping: {} } });
+        expect(malformed.discriminator).toBe(undefined);
+        expect(true satisfies AssertTypeEquality<typeof malformed.discriminator, undefined>).toBe(true);
+        expect(getTSSchemaAnnotations({ discriminator: 1 } as any).discriminator).toBe(undefined);
+      });
+
       it('Returns the same annotations for the same fragment', () => {
         const fragment = { title: 'A' };
         expect(getTSSchemaAnnotations(fragment)).toBe(getTSSchemaAnnotations(fragment));
@@ -145,6 +204,12 @@ describe('Reflection', () => {
       it('Infers any annotations for the unspecified fragment', () => {
         // It may hold keywords its type does not declare (`deprecated`, `x-decorators`), so they can not be inferred as absent
         expect(true satisfies AssertTypeEquality<TSSchemaAnnotationsOf<JSONSchemaNotCollectionFragment>, TSSchemaAnnotations>).toBe(true);
+      });
+
+      it('Infers the examples of an optional example or examples', () => {
+        // The single example tuple only stands in for absent `examples`
+        type _Examples = TSSchemaAnnotationsOf<{ examples?: readonly [1]; example?: 2 }>['examples'];
+        expect(true satisfies AssertTypeEquality<_Examples, readonly [1] | readonly [2] | undefined>).toBe(true);
       });
 
       it('Infers the decorators of an array of decorators of unknown length', () => {

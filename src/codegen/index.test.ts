@@ -24,6 +24,13 @@ import { Role as Draft7Role } from '../../res/module/draft7.schema.js';
 import type { Models as Draft4ModuleModels } from '../../res/module/draft4.schema.js';
 import type { Models as Draft4TypesModels } from '../../res/types/draft4.schema.js';
 import type { Models as Draft4SidecarModels } from '../../res/sidecar/draft4.models.js';
+import type { Models as OpenAPI3SidecarModels } from '../../res/sidecar/openapi3.models.js';
+import type { Models as OpenAPI3ModuleModels } from '../../res/module/openapi3.schema.js';
+import type { Models as OpenAPI3TypesModels } from '../../res/types/openapi3.schema.js';
+import { Size as OpenAPI3Size, Status as OpenAPI3Status } from '../../res/module/openapi3.schema.js';
+import type { Models as Swagger2SidecarModels } from '../../res/sidecar/swagger2.models.js';
+import type { Models as Swagger2ModuleModels } from '../../res/module/swagger2.schema.js';
+import type { Models as Swagger2TypesModels } from '../../res/types/swagger2.schema.js';
 import type { Models as EnumSidecarModels } from '../../res/sidecar/enum.models.js';
 import type * as EnumSidecarModelsModule from '../../res/sidecar/enum.models.js';
 import { NamedEnum as SidecarNamedEnum } from '../../res/sidecar/enum.models.js';
@@ -131,6 +138,21 @@ describe('codegen', () => {
       expect(both.content).not.toContain('export type B');
       const [module] = generateFiles('a.json', { definitions: {} }, { mode: 'module' });
       expect(module.content).toContain('export default schema satisfies TSSchemaJSONCollection;');
+    });
+
+    it('Generates model types of an OpenAPI 3 document from its `components.schemas`', () => {
+      // See PLAN.md › Segment 9 › Q1: `Models` indexes the path the document keeps its definitions at, `definitions` winning over `components.schemas`
+      const [, models] = generateFiles('a.json', { openapi: '3.0.3', components: { schemas: { A: {} } } }, { models: true });
+      expect(models.content).toContain(
+        "export type Models = { [K in keyof Schema['components']['schemas'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };",
+      );
+      expect(models.content).toContain('export type A = Models["A"];');
+      const [, both] = generateFiles('a.json', { definitions: { A: {} }, components: { schemas: { B: {} } } }, { models: true });
+      expect(both.content).toContain("keyof Schema['definitions']");
+      expect(both.content).not.toContain('export type B');
+      // A document with no `components.schemas` is no collection: a single model
+      const [, single] = generateFiles('a.json', { openapi: '3.0.3', components: {} }, { models: true });
+      expect(single.content).toContain('export type Model = TSSchemaType<Schema>;');
     });
 
     it('Refuses to generate a sidecar declaration file for a schema which is not an object, or into an output directory', () => {
@@ -332,8 +354,9 @@ describe('codegen', () => {
   describe('Generated fixtures', () => {
     // Over the committed res/ fixtures as imported in each mode: schema.json as the realistic case, edge.json for non-identifier, reserved,
     // colliding and escaped names, enum.json for the generated enums (TS enums in the sidecar and module fixtures, as const objects in the types
-    // fixtures), whose values are checked at runtime and whose types against the inferred model types, and draft7.json / draft4.json for
-    // collections of `definitions` (with draft 4's boolean exclusive bounds).
+    // fixtures), whose values are checked at runtime and whose types against the inferred model types, draft7.json / draft4.json for
+    // collections of `definitions` (with draft 4's boolean exclusive bounds), and openapi3.json / swagger2.json for OpenAPI documents (of
+    // `components.schemas` and of `definitions`, with `nullable` / `x-nullable`).
     it('Types the schema identically in every output mode', () => {
       // A sidecar-typed JSON import is a module namespace, whose top-level members are not `readonly`, so it is compared through
       // _ReadOnlyTopLevel. See AGENTS.md › The type of a sidecar-typed JSON import is a module namespace.
@@ -352,6 +375,20 @@ describe('codegen', () => {
       expect(true satisfies AssertTypeEquality<Draft7TypesModels, Draft7ModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<Draft4SidecarModels, Draft4ModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<Draft4TypesModels, Draft4ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<OpenAPI3SidecarModels, OpenAPI3ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<OpenAPI3TypesModels, OpenAPI3ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Swagger2SidecarModels, Swagger2ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Swagger2TypesModels, Swagger2ModuleModels>).toBe(true);
+    });
+
+    it('Infers model types of OpenAPI documents, and generates their enums', () => {
+      // res/openapi3.json's Size is a nullable enum, generated as an enum like any other (its `null` is its descriptor's `nullable`)
+      type Owner = OpenAPI3ModuleModels['Owner'];
+      expect(true satisfies AssertTypeEquality<Owner, { name: string; email: string | null }>).toBe(true);
+      expect(true satisfies AssertTypeEquality<OpenAPI3ModuleModels['Size'], 'small' | 'large' | null>).toBe(true);
+      expect(true satisfies AssertTypeEquality<OpenAPI3ModuleModels['Pet']['kind'], 'cat' | 'dog'>).toBe(true);
+      expect([OpenAPI3Size.small, OpenAPI3Status.sold]).toEqual(['small', 'sold']);
+      expect(true satisfies AssertTypeEquality<Swagger2ModuleModels['Pet'], { name: string | null; petType: string; tag?: string }>).toBe(true);
     });
 
     it('Infers model types of collections of `definitions`, and through escaped references', () => {

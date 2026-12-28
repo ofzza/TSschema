@@ -42,8 +42,8 @@ export class JSONSchemaReferenceFragmentFacet<
   }
 
   /**
-   * Name of the referenced fragment, parsed from a `#/$defs/<name>` or `#/definitions/<name>` reference (whichever keyword the collection keeps its
-   * definitions in), its single pointer segment unescaped (`~1`, `~0`), or `undefined` if the reference is of any other form, names no fragment of
+   * Name of the referenced fragment, parsed from a `#/$defs/<name>`, `#/definitions/<name>` or `#/components/schemas/<name>` reference (whichever
+   * path the collection keeps its definitions at), its single pointer segment unescaped (`~1`, `~0`), or `undefined` if the reference is of any other form, names no fragment of
    * the collection, or the parsed schema has no definitions to resolve it against. As in the type layer, a reference is not percent-decoded, and
    * can not point anywhere but directly at a definition (`JSONSchemaReferenceDefinitionName`).
    */
@@ -67,8 +67,8 @@ export class JSONSchemaReferenceFragmentFacet<
    */
   public constructor(fragment: TFragment, options: JSONSchemaFragmentFacetOptions<TSchema, TName> = {}) {
     super(fragment, options);
-    const [, keyword, segment] = /^#\/(\$defs|definitions)\/([^/]*)$/.exec(fragment['$ref']) ?? [];
-    const name = keyword !== undefined && keyword === this._collection?.keyword ? unescapeJSONSchemaPointerSegment(segment) : undefined;
+    const [, path, segment] = /^#\/(\$defs|definitions|components\/schemas)\/([^/]*)$/.exec(fragment['$ref']) ?? [];
+    const name = path !== undefined && path === this._collection?.path ? unescapeJSONSchemaPointerSegment(segment) : undefined;
     this.refName = (
       name !== undefined && (this._collection?.names as Array<string> | undefined)?.includes(name) ? name : undefined
     ) as _JSONSchemaReferenceFragmentRefName<TSchema, TFragment>;

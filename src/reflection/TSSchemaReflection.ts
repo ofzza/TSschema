@@ -18,6 +18,7 @@ import type {
 import {
   JSONSchemaAnyOfTypeFragmentFacet,
   JSONSchemaCollectionFragmentFacet,
+  getJSONSchemaDefinitions,
   parseJSONSchema,
   type JSONSchemaCollectionRootFragment,
   type JSONSchemaFragmentFacet,
@@ -46,7 +47,9 @@ import { getTSSchemaTypeDescriptor, type TSSchemaTypeDescriptorOf } from './Type
  * @param schema JSON schema to reflect
  * @returns Reflection of the schema's root fragment
  */
-export function reflect<TSchema extends JSONSchema>(schema: TSchema): TSSchemaFragmentReflection<_ReflectedSchema<TSchema>, _ReflectedFragment<TSchema>> {
+export function reflect<TSchema extends JSONSchema | JSONSchemaCollection>(
+  schema: TSchema,
+): TSSchemaFragmentReflection<_ReflectedSchema<TSchema>, _ReflectedFragment<TSchema>> {
   const facets = parseJSONSchema(schema) as Array<JSONSchemaFragmentFacet<any, any, any>>;
   const collection = facets.find((facet) => facet instanceof JSONSchemaCollectionFragmentFacet);
   return new TSSchemaFragmentReflection(facets.filter((facet) => facet !== collection) as Array<any>, {
@@ -58,12 +61,12 @@ export function reflect<TSchema extends JSONSchema>(schema: TSchema): TSSchemaFr
 /**
  * Infers the collection a reflected schema's fragments belong to: the schema itself if it is a collection, the unspecified collection otherwise
  */
-type _ReflectedSchema<TSchema extends JSONSchema> = TSchema extends JSONSchemaCollection ? TSchema : JSONSchemaCollection;
+type _ReflectedSchema<TSchema extends JSONSchema | JSONSchemaCollection> = TSchema extends JSONSchemaCollection ? TSchema : JSONSchemaCollection;
 
 /**
  * Infers the fragment a reflected schema's root is reflected as: the root fragment of a collection, the schema itself otherwise
  */
-type _ReflectedFragment<TSchema extends JSONSchema> =
+type _ReflectedFragment<TSchema extends JSONSchema | JSONSchemaCollection> =
   // Collection
   TSchema extends JSONSchemaCollection
     ? JSONSchemaCollectionRootFragment<TSchema>
@@ -183,7 +186,7 @@ export class TSSchemaFragmentReflection<
   }
 
   /**
-   * The reflected fragment's `examples`, or `undefined` if it has none (see `annotations`)
+   * The reflected fragment's `examples` (or else its OpenAPI `example`, as the single example), or `undefined` if it has none (see `annotations`)
    */
   public get examples(): TSSchemaAnnotationsOf<TFragment>['examples'] {
     return this.annotations.examples;
@@ -194,6 +197,13 @@ export class TSSchemaFragmentReflection<
    */
   public get decorators(): TSSchemaAnnotationsOf<TFragment>['decorators'] {
     return this.annotations.decorators;
+  }
+
+  /**
+   * The reflected fragment's OpenAPI `discriminator` (see `TSSchemaDiscriminatorDescriptor`), or `undefined` if it has none (see `annotations`)
+   */
+  public get discriminator(): TSSchemaAnnotationsOf<TFragment>['discriminator'] {
+    return this.annotations.discriminator;
   }
 
   /**
@@ -269,7 +279,7 @@ export class TSSchemaFragmentReflection<
         : new TSSchemaDefinitionReflection(facets as Array<any>, {
             collection: this._collection,
             name,
-            fragment: (this._collection?.fragment[this._collection.keyword as '$defs' | 'definitions'] as Record<string, unknown>)[name as string],
+            fragment: (getJSONSchemaDefinitions(this._collection!.fragment) as Record<string, unknown>)[name as string],
           })
     ) as _TSSchemaReflectionDefinition<TSchema, TDefinitionName>;
   }

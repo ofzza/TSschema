@@ -281,7 +281,7 @@ OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nest
   - Q1: a collection reads one place: `$defs`, else `definitions`, else `components.schemas` (an object `schemas` in an object `components`).
   - Q2: `JSONSchemaDefinitionsKeyword` / `getJSONSchemaDefinitionsKeyword` / the collection facet's `keyword` / codegen's `_getDefinitionsKeyword`
     are renamed `JSONSchemaDefinitionsPath` / `getJSONSchemaDefinitionsPath` / `path` / `_getDefinitionsPath`, valued `'$defs' | 'definitions' |
-    'components/schemas'`: the definitions' JSON pointer relative to the root, so that `#/${path}/<name>` is a definition's `$ref`. All internal.
+'components/schemas'`: the definitions' JSON pointer relative to the root, so that `#/${path}/<name>` is a definition's `$ref`. All internal.
   - Q3: nested `components` are forbidden (`components?: never` on `JSONSchemaNotCollectionFragment`).
   - Q4: `nullable: true` reads any fragment as "or `null`": as an implicit `anyOf` of the fragment without `nullable` / `x-nullable` and
     `{ type: 'null' }`, in both layers (so an `enum` also accepts `null`, and `allOf: [{ $ref }]` / a `$ref` next to `nullable` are nullable);
@@ -296,6 +296,9 @@ OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nest
   - Q10: fixtures `res/openapi3.json` (OpenAPI 3.0) and `res/swagger2.json`; no OpenAPI 3.1 fixture.
   - Q11: `reflect(document)`'s root is the document without its definitions, which has no type keywords (`unknown`); documented, not special-cased.
   - Q12: step 1 times `tsc` on a synthetic large document, and records the numbers here.
+- Found while implementing, "Widen constraint (Rec.)": an OpenAPI document shares no keyword with the all-optional `JSONSchema` type, so TypeScript
+  rejects it as one (weak type detection, TS2559). `reflect`, `parseJSONSchema`, `JSONSchemaFacet`, `JSONSchemaFragmentIs(Not)Collection`,
+  `getJSONSchemaDefinitionsPath`, `getJSONSchemaDefinitions` and the collection facet's `is` accept `JSONSchema | JSONSchemaCollection` instead.
 
 ### Steps
 
@@ -317,6 +320,21 @@ OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nest
    Exports, gotchas), `SPEC.md` § 4.
 8. Check: `npm run ci` green; README samples which are not showcases checked by hand if touched; built `dist/` modules imported first in turn;
    published declarations still import only `json-schema`.
+
+### Implementation notes (2026-12-28)
+
+- Q12 timing: a synthetic document of 200 component schemas type checks in ~1.2 s and ~200k instantiations; adding 300 operations to its `paths`
+  adds no check time (and ~46 MB of memory). No mitigation needed.
+- Type check cost of `nullable`: reading it with a conditional whose true branch recursed into `JSONSchemaFragmentType` doubled the instantiations
+  of the repository's own type check (842k to 1.59M, 8 s to 22 s). Folding it into the branch split (`_JSONSchemaFragmentBranch`, next to the
+  type array branches) brought it back to ~910k and ~6 s. Recorded as a gotcha in `AGENTS.md`.
+- The root of an OpenAPI document (no `JSONSchema` keyword at all) inferred `never` as a `JSONSchemaCollectionRootFragment`; it is intersected
+  with `JSONSchemaNotCollectionFragment` in that case, and has no facets (Q11).
+- `components.schemas` is typed with an index signature in `JSONSchemaCollection`, as a `Record<string, …>` made the unspecified collection's
+  definition names `string` rather than `string | number`, breaking existing assertions.
+- Reflections gained a `discriminator` getter, like every other annotation (Q9).
+- Codegen needed no detection change beyond `_getDefinitionsPath` returning the path's segments: `Models` indexes
+  `Schema['components']['schemas']`, and enums are found through `reflect`.
 
 ## Future segments (not planned yet)
 

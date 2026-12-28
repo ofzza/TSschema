@@ -44,8 +44,9 @@ $ npm install @ofzza/tsschema --save
 A few terms used below:
 
 - A **fragment** is any part of a schema that is a schema itself: the schema, a definition, a property, an `anyOf` member, an array's `items`, ...
-- A **collection** is a schema defining named fragments, its **definitions** (models, enums, ...), in `$defs` (or, in drafts 4 to 7, `definitions`).
-  Definitions reference one another as `{ $ref: '#/$defs/<name>' }` (or `{ $ref: '#/definitions/<name>' }`).
+- A **collection** is a schema defining named fragments, its **definitions** (models, enums, ...), in `$defs` (or, in drafts 4 to 7, `definitions`),
+  or an OpenAPI document defining them in its `components.schemas` (or, in Swagger 2.0, `definitions`). Definitions reference one another as
+  `{ $ref: '#/$defs/<name>' }` (or `{ $ref: '#/definitions/<name>' }`, `{ $ref: '#/components/schemas/<name>' }`).
 - A **model** is an object fragment with `properties`.
 - A **path** is a dot-separated list of property names, addressing a property of a nested model (e.g. `'mentor.age'`).
 - A **constraint** is a validation keyword limiting the values of a type (`minimum`, `maxLength`, `format`, `maxItems`, ...), and an **annotation** a
@@ -62,6 +63,21 @@ Schemas of JSON Schema drafts 4, 6, 7, 2019-09 and 2020-12 are all read alike, a
 
 Tuples (an `items` array, `prefixItems`), `dependencies` / `dependentRequired` / `dependentSchemas`, `$id` based and dynamic references (`$anchor`,
 `$dynamicRef`, `$recursiveRef`) and `if` / `then` / `else` are not read yet, and draft 3 is not supported (see [Roadmap](#roadmap)).
+
+The schemas of OpenAPI documents are read the same way, again never by the document's version (see
+[Schemas declared as const](#schemas-declared-as-const) for an example):
+
+- an OpenAPI 3.0 or 3.1 document is a collection of its `components.schemas`, referenced as `#/components/schemas/<name>`, and a Swagger 2.0 document a
+  collection of its `definitions` (a collection reads only one of `$defs`, `definitions` and `components.schemas`, in this order). The rest of the
+  document (`openapi`, `info`, `paths`, ...) is its root fragment, which has no type (it is described as `unknown`),
+- OpenAPI 3.0's `nullable: true` (and Swagger 2.0's `x-nullable: true`) reads as "or `null`", whatever else the fragment says: a nullable `enum` also
+  accepts `null`, and so does a nullable `allOf` of a single `$ref` (as generators write a nullable reference). OpenAPI 3.0.3 only lets it extend a
+  `type`, but this is how OpenAPI tools commonly read it. `nullable: false` changes nothing,
+- OpenAPI's singular `example` is read as the single example of a fragment with no `examples`, and its `discriminator` as an annotation (see
+  [Constraints and annotations](#constraints-and-annotations)).
+
+These keywords are read in any schema, not only in OpenAPI documents. YAML documents and `$ref`s into other files are not supported yet (see
+[Roadmap](#roadmap)).
 
 The examples below all use this schema, kept in `schema.ts` next to them:
 
@@ -280,8 +296,9 @@ console.log(ageConstraints.minimum, ageConstraints.format, nameConstraints.minLe
 
 Annotations describe where a fragment is used rather than its type, so they are read from the fragment itself, never through a `$ref` (a property's
 `title` next to a `$ref` is the property's, not the definition's). Every reflection has its `annotations`, and each of them as a getter of its own:
-`title`, `description`, `default`, `deprecated`, `examples` (each `undefined` if the fragment has none) and `decorators` (an empty array if it has
-none). A model's type descriptor holds the `annotations` of each of its properties too:
+`title`, `description`, `default`, `deprecated`, `examples` (or else OpenAPI's `example`, as the single example), `discriminator` (each `undefined` if
+the fragment has none) and `decorators` (an empty array if it has none). A model's type descriptor holds the `annotations` of each of its properties
+too:
 
 ```ts showcase=ts
 import { reflect } from '@ofzza/tsschema';
@@ -304,6 +321,10 @@ for the .NET attributes of a type or property: each by its `name`, the `argument
 (both empty objects if there are none). A property found in several models (e.g. both members of an `anyOf`) has no annotations of its own: look them up
 on each model's property instead.
 
+A `discriminator` is OpenAPI's, telling which alternative of a `oneOf` / `anyOf` (or which of the definitions extending it through `allOf`) a value is
+of, by the value of one of its properties: its `propertyName`, and the `mapping` of that property's values to the alternatives' schemas, as declared (an
+empty object if there is none). Swagger 2.0's form, the property's name alone, is read as a discriminator with no mapping.
+
 Neither constraints nor annotations change the value types inferred by `Type` or the [type utilities](#type-inference), by design: TypeScript can not
 express most constraints (string lengths, patterns, number ranges), and the ones it could (e.g. a `format` as a template literal type, or `minItems` as a
 tuple) would make plain `string`s or arrays no longer assignable, and grow costly to check.
@@ -315,7 +336,7 @@ annotating your own code: create reflections with `reflect`, and check what a re
 descriptor types (`TSSchemaTypeDescriptor`, one per kind, e.g. `TSSchemaModelTypeDescriptor`, and `TSSchemaModelPropertyDescriptor`) are exported as
 types too, and so are their constraints (`TSSchemaConstraints`, the `format` every kind of constraints extends, and one per kind of values, e.g.
 `TSSchemaNumberConstraints`) and the annotations (`TSSchemaAnnotations`, `TSSchemaDecoratorDescriptor` and the `TSSchemaDecoratorValue` of its
-arguments and properties).
+arguments and properties, and `TSSchemaDiscriminatorDescriptor`).
 
 ### Coming next
 
@@ -365,6 +386,42 @@ const reading = reflect(checkedLegacy).getDefinition('Reading');
 const readingValue = reading.typeDescriptor.properties.value.type.constraints; // { minimum: undefined, exclusiveMinimum: 0, … }
 
 console.log(reading.name, readingValue.minimum, readingValue.exclusiveMinimum);
+```
+
+So are OpenAPI documents, e.g. an OpenAPI 3.0 document with `nullable` properties (see [Usage](#usage)):
+
+```ts showcase=ts
+import { reflect, type TSSchemaJSONCollection } from '@ofzza/tsschema';
+
+const api = {
+  openapi: '3.0.3',
+  info: { title: 'Pets', version: '1.0.0' },
+  paths: {},
+  components: {
+    schemas: {
+      Pet: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', nullable: true, example: 'Tom' },
+          owner: { allOf: [{ $ref: '#/components/schemas/Owner' }], nullable: true },
+        },
+        required: ['name', 'owner'],
+      },
+      Owner: { type: 'object', properties: { email: { type: 'string' } }, required: ['email'] },
+    },
+  },
+} as const;
+const checkedApi = api satisfies TSSchemaJSONCollection; // This will work
+
+const pet = reflect(checkedApi).getDefinition('Pet');
+const petValue: typeof pet.Type = { name: null, owner: { email: 'tom@example.com' } }; // This will work
+// @ts-expect-error This will fail at compile time, `owner` is required (though it may be null)
+const petWithoutOwner: typeof pet.Type = { name: 'Tom' };
+const nameExamples = pet.getProperty('name').examples; // ['Tom']
+const nameNullable = pet.getProperty('name').typeDescriptor.nullable; // true
+const ownerEmail = pet.getProperty('owner.email').typeDescriptor.kind; // 'primitive'
+
+console.log(petValue.owner?.email, nameExamples, nameNullable, ownerEmail);
 ```
 
 ### The tsschema command
@@ -666,9 +723,9 @@ console.log(ada);
   superset (`definitions` next to `$defs`, JSON pointer escapes in `$ref`s, draft 4's boolean exclusive bounds), see [Usage](#usage). Still to come:
   tuples in both forms (`prefixItems` versus `items` / `additionalItems`), `dependencies` versus `dependentRequired` / `dependentSchemas`, and vendor
   keywords (`x-decorators`, `x-enumNames`) versus their 2020-12 equivalents.
-- **OpenAPI** - reading the schemas of OpenAPI documents: their `components.schemas`, and the schema dialect of OpenAPI 3.0 and Swagger 2.0
-  (`nullable`, `x-nullable`, `example`, `discriminator`). Not available yet: `components.schemas` is not read. Further on: YAML documents in code
-  generation, and `$ref`s across files.
+- **OpenAPI** - reading the schemas of OpenAPI documents. Partly available: their `components.schemas` (or Swagger 2.0's `definitions`), and the schema
+  dialect of OpenAPI 3.0 and Swagger 2.0 (`nullable`, `x-nullable`, `example`, `discriminator`), see [Usage](#usage). Still to come: YAML documents in
+  code generation, `$ref`s across files, and nested `$defs` / `$id` in OpenAPI 3.1 component schemas.
 - **Multiple files and URLs** - loading a schema from more than one file or URL, synchronously or asynchronously, resolving `$ref`s across them. Not
   available yet: every `$ref` must point into the same schema's `$defs` (or `definitions`).
 

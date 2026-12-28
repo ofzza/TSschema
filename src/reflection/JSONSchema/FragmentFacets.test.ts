@@ -24,6 +24,7 @@ import {
 } from './index.js';
 
 import { default as jsonSchema } from '../../../res/sidecar/schema.json';
+import { default as openapi3Schema } from '../../../res/sidecar/openapi3.json';
 
 /**
  * Collection whose fragments carry `type` arrays naming non primitive types (nullable and mixed type models), and (in)directly recursive references
@@ -166,8 +167,8 @@ describe('Reflection', () => {
     describe('Fragment facets', () => {
       // createJSONSchemaFragmentFacets, the router. Tested on the collection above, whose definitions cover several keywords on one fragment, type arrays
       // naming one or several groups of type names, (in)directly recursive references and a fragment with no keywords, by the classes of the facets parsed
-      // (`_nodeClasses`), the facets themselves and AssertTypeEquality on their static types; and on the res/schema.json fixture, every definition of which
-      // must parse to some facet.
+      // (`_nodeClasses`), the facets themselves and AssertTypeEquality on their static types; on the res/openapi3.json fixture, whose OpenAPI 3.0 `nullable`
+      // fragments parse as an implicit anyOf; and on the res/schema.json fixture, every definition of which must parse to some facet.
       it('Parses a fragment by every facet type matching it', () => {
         // The facets come in the order the type layer intersects the keywords in.
         expect(_nodeClasses('Enumerated')).toEqual([JSONSchemaEnumFragmentFacet, JSONSchemaPrimitiveTypeFragmentFacet]);
@@ -229,6 +230,36 @@ describe('Reflection', () => {
             { type: ['string'], properties: { a: { type: 'number' } } },
           ],
         });
+      });
+
+      it('Parses a nullable fragment as an implicit anyOf of the fragment without its flags, and null', () => {
+        // See PLAN.md › Segment 9 › Q4: the whole fragment goes into the first branch, so an `enum` not listing `null` still accepts it
+        const collection = new JSONSchemaCollectionFragmentFacet(openapi3Schema);
+        const size = collection.$defs.Size;
+        expect(size.length).toBe(1);
+        const anyOf = size[0];
+        expect(anyOf).toBeInstanceOf(JSONSchemaAnyOfTypeFragmentFacet);
+        expect([anyOf.implicit, anyOf.name]).toEqual([true, 'Size']);
+        expect(anyOf.fragment).toEqual({ anyOf: [{ type: 'string', enum: ['small', 'large'] }, { type: 'null' }] });
+        expect(anyOf.anyOf.map((branch) => branch.map((facet) => facet.constructor))).toEqual([
+          [JSONSchemaEnumFragmentFacet, JSONSchemaPrimitiveTypeFragmentFacet],
+          [JSONSchemaNullTypeFragmentFacet],
+        ]);
+        expect(true satisfies AssertTypeEquality<typeof anyOf.Type, 'small' | 'large' | null>).toBe(true);
+        expect(
+          true satisfies AssertTypeEquality<
+            (typeof size)[number],
+            JSONSchemaAnyOfTypeFragmentFacet<
+              typeof openapi3Schema,
+              'Size',
+              { anyOf: ReadonlyArray<{ readonly type: 'string'; readonly enum: readonly ['small', 'large'] } | { type: 'null' }> }
+            >
+          >,
+        ).toBe(true);
+        // A nullable `allOf` of a single reference, as OpenAPI 3.0 generators write a nullable reference
+        const [owner] = createJSONSchemaFragmentFacets({ allOf: [{ $ref: '#/components/schemas/Owner' }], nullable: true } as const, { collection });
+        expect(owner).toBeInstanceOf(JSONSchemaAnyOfTypeFragmentFacet);
+        expect(true satisfies AssertTypeEquality<typeof owner.Type, { name: string; email: string | null } | null>).toBe(true);
       });
 
       it('Resolves (in)directly recursive references lazily', () => {

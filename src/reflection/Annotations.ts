@@ -1,6 +1,7 @@
 /**
  * Annotations: the keywords of a JSON schema fragment describing it rather than constraining its values (`title`, `description`, `default`, `deprecated`,
- * `examples`), and its decorators (the vendor `x-decorators` keyword, as written by the sibling dotnetschema project).
+ * `examples`, with OpenAPI's singular `example`), its decorators (the vendor `x-decorators` keyword, as written by the sibling dotnetschema project), and
+ * its OpenAPI `discriminator`.
  *
  * Annotations belong to the position a fragment is used at, not to its type: a generator writes them on the outermost schema of a property (next to a
  * `$ref`, or next to the `anyOf` of a nullable reference), so they are read from the fragment itself, never through a `$ref`. Reflections expose them
@@ -36,13 +37,19 @@ export interface TSSchemaAnnotations {
    */
   readonly deprecated: boolean | undefined;
   /**
-   * The fragment's `examples`
+   * The fragment's `examples`, or else its OpenAPI `example` as the single example
    */
   readonly examples: ReadonlyArray<unknown> | undefined;
   /**
    * The fragment's decorators (`x-decorators`), in order, or an empty array if it has none
    */
   readonly decorators: ReadonlyArray<TSSchemaDecoratorDescriptor>;
+  /**
+   * The fragment's OpenAPI `discriminator`, telling which of the alternatives of its `oneOf` / `anyOf` (or which of the definitions extending it through
+   * `allOf`) a value is of, by the value of one of its properties. Swagger 2.0's form, the property's name alone, is read as a discriminator with no
+   * mapping.
+   */
+  readonly discriminator: TSSchemaDiscriminatorDescriptor | undefined;
 }
 
 /**
@@ -74,6 +81,22 @@ export interface TSSchemaDecoratorDescriptor<
   readonly properties: TProperties;
 }
 
+/**
+ * Describes the OpenAPI discriminator of a JSON schema fragment (its `discriminator` keyword): the name of the property telling a value's alternative,
+ * and the mapping of that property's values to the alternatives' schemas (`$ref`s, or definition names), as declared. Never changes inferred types.
+ */
+export interface TSSchemaDiscriminatorDescriptor<TPropertyName extends string = string, TMapping = { readonly [value: string]: string }> {
+  /**
+   * Name of the property telling which alternative a value is of
+   */
+  readonly propertyName: TPropertyName;
+  /**
+   * Schemas of the alternatives (`$ref`s, or definition names) by the property's value, as declared, or an empty object if there is no mapping (or one
+   * which is not an object)
+   */
+  readonly mapping: TMapping;
+}
+
 // #endregion
 
 // #region Runtime
@@ -93,6 +116,7 @@ const _noAnnotations: TSSchemaAnnotations = {
   deprecated: undefined,
   examples: undefined,
   decorators: [],
+  discriminator: undefined,
 };
 
 /**
@@ -114,11 +138,36 @@ export function getTSSchemaAnnotations<TFragment>(fragment: TFragment): TSSchema
     description: getJSONSchemaKeyword(fragment, 'description', 'string') as string | undefined,
     default: getJSONSchemaKeyword(fragment, 'default', 'unknown'),
     deprecated: getJSONSchemaKeyword(fragment, 'deprecated', 'boolean') as boolean | undefined,
-    examples: getJSONSchemaKeyword(fragment, 'examples', 'array') as Array<unknown> | undefined,
+    examples: _readExamples(fragment),
     decorators: (decorators ?? []).filter((decorator) => _isDecorator(decorator)).map((decorator) => _describeDecorator(decorator)),
+    discriminator: _describeDiscriminator(getJSONSchemaKeyword(fragment, 'discriminator', 'unknown')),
   };
   _annotations.set(fragment, annotations);
   return annotations as TSSchemaAnnotationsOf<TFragment>;
+}
+
+/**
+ * Reads the examples of a fragment: its `examples` if an array, or else its OpenAPI `example` as the single example, if it has one
+ * @param fragment JSON fragment to read the examples of
+ * @returns Examples of the fragment, if any
+ */
+function _readExamples(fragment: object): Array<unknown> | undefined {
+  const examples = getJSONSchemaKeyword(fragment, 'examples', 'array') as Array<unknown> | undefined;
+  const example = getJSONSchemaKeyword(fragment, 'example', 'unknown');
+  return examples ?? (example === undefined ? undefined : [example]);
+}
+
+/**
+ * Describes a fragment's `discriminator`: an object with a string `propertyName` (and a `mapping`, read as empty if absent or not an object), or
+ * Swagger 2.0's property name alone
+ * @param discriminator Value of the `discriminator` keyword
+ * @returns Descriptor of the discriminator, or `undefined` if there is none (or of neither form)
+ */
+function _describeDiscriminator(discriminator: unknown): TSSchemaDiscriminatorDescriptor | undefined {
+  if (typeof discriminator === 'string') return { propertyName: discriminator, mapping: {} };
+  if (!isJSONSchemaObject(discriminator) || typeof (discriminator as { propertyName?: unknown }).propertyName !== 'string') return undefined;
+  const { propertyName, mapping } = discriminator as { propertyName: string; mapping?: unknown };
+  return { propertyName, mapping: (isJSONSchemaObject(mapping) ? mapping : {}) as TSSchemaDiscriminatorDescriptor['mapping'] };
 }
 
 /**
@@ -163,8 +212,9 @@ export type TSSchemaAnnotationsOf<TFragment> =
           readonly description: JSONSchemaKeyword<TFragment, 'description', string>;
           readonly default: JSONSchemaKeyword<TFragment, 'default'>;
           readonly deprecated: JSONSchemaKeyword<TFragment, 'deprecated', boolean>;
-          readonly examples: JSONSchemaKeyword<TFragment, 'examples', ReadonlyArray<unknown>>;
+          readonly examples: _TSSchemaExamples<JSONSchemaKeyword<TFragment, 'examples', ReadonlyArray<unknown>>, JSONSchemaKeyword<TFragment, 'example'>>;
           readonly decorators: _TSSchemaDecoratorDescriptors<JSONSchemaKeyword<TFragment, 'x-decorators', ReadonlyArray<unknown>>>;
+          readonly discriminator: _TSSchemaDiscriminatorDescriptor<JSONSchemaKeyword<TFragment, 'discriminator'>>;
         }
     : {
         readonly title: undefined;
@@ -173,7 +223,35 @@ export type TSSchemaAnnotationsOf<TFragment> =
         readonly deprecated: undefined;
         readonly examples: undefined;
         readonly decorators: readonly [];
+        readonly discriminator: undefined;
       };
+
+/**
+ * Infers the examples of a fragment: its `examples` (if an array), or else its `example` as a single example tuple, and `undefined` if it has
+ * neither
+ */
+type _TSSchemaExamples<TExamples, TExample> =
+  | Exclude<TExamples, undefined>
+  | (undefined extends TExamples
+      ? // No `examples`: the `example`, if any
+        [TExample] extends [undefined]
+        ? undefined
+        : readonly [Exclude<TExample, undefined>] | (undefined extends TExample ? undefined : never)
+      : never);
+
+/**
+ * Infers the descriptor of a fragment's `discriminator` (distributing over a union of values): Swagger 2.0's property name alone with an empty
+ * mapping, an object with a string `propertyName` with its mapping as declared, or `undefined` for anything else
+ */
+type _TSSchemaDiscriminatorDescriptor<TDiscriminator> =
+  // Swagger 2.0: the property name alone
+  TDiscriminator extends string
+    ? TSSchemaDiscriminatorDescriptor<TDiscriminator, {}>
+    : // OpenAPI 3: an object with a `propertyName`
+      TDiscriminator extends { readonly propertyName: infer N extends string }
+      ? TSSchemaDiscriminatorDescriptor<N, _TSSchemaObjectMember<TDiscriminator, 'mapping'>>
+      : // Anything else: none
+        undefined;
 
 /**
  * Infers the descriptors of a fragment's `x-decorators`, leaving out entries which are not decorators: element by element for a tuple, by entry type for
@@ -205,13 +283,14 @@ type _TSSchemaDecoratorDescriptorsTuple<TDecorators, TKept extends Array<unknown
  * Infers the descriptor of an `x-decorators` entry, or `never` if it is not a decorator (an object with a string `name`)
  */
 type _TSSchemaDecoratorDescriptor<TDecorator> = TDecorator extends { readonly name: infer N extends string }
-  ? TSSchemaDecoratorDescriptor<N, _TSSchemaDecoratorMembers<TDecorator, 'arguments'>, _TSSchemaDecoratorMembers<TDecorator, 'properties'>>
+  ? TSSchemaDecoratorDescriptor<N, _TSSchemaObjectMember<TDecorator, 'arguments'>, _TSSchemaObjectMember<TDecorator, 'properties'>>
   : never;
 
 /**
- * Infers a decorator's `arguments` or `properties`: the object as declared, or an empty object if it has none (or one which is not an object)
+ * Infers a member of an object (a decorator's `arguments` or `properties`, a discriminator's `mapping`): the object as declared, or an empty object if
+ * it has none (or one which is not an object)
  */
-type _TSSchemaDecoratorMembers<TDecorator, TKey extends string> = TDecorator extends { readonly [K in TKey]: infer M }
+type _TSSchemaObjectMember<TObject, TKey extends string> = TObject extends { readonly [K in TKey]: infer M }
   ? M extends object
     ? M extends ReadonlyArray<unknown>
       ? {}

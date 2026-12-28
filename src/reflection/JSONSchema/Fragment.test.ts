@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import type { AssertTypeEquality } from '@ofzza/tsstd';
-import type { JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaFragmentType, JSONSchemaFragmentTypeBranch } from '../../schema/JSONSchema/index.js';
-import { JSONSchemaCollectionFragmentFacet, JSONSchemaFragmentFacet, JSONSchemaModelFragmentFacet, getJSONSchemaFragmentTypeBranches } from './index.js';
+import type {
+  JSONSchemaCollection,
+  JSONSchemaDefinitionName,
+  JSONSchemaFragmentType,
+  JSONSchemaFragmentTypeBranch,
+  JSONSchemaNotNullableFragment,
+} from '../../schema/JSONSchema/index.js';
+import {
+  JSONSchemaCollectionFragmentFacet,
+  JSONSchemaFragmentFacet,
+  JSONSchemaModelFragmentFacet,
+  getJSONSchemaFragmentTypeBranches,
+  getJSONSchemaNullableFragmentBranches,
+} from './index.js';
 
 /**
  * Small collection, used in the tests below
@@ -17,7 +29,8 @@ describe('Reflection', () => {
   // Runtime tests of Fragment.ts. The tree mirrors the type layer's `JSONSchema > JSONSchema fragments` tree in src/schema/JSONSchema/Fragment.test-d.ts, so the
   // two layers' tests line up; the router, which the type layer's dispatcher maps to, is tested in FragmentFacets.test.ts.
   describe('JSONSchema fragment facets', () => {
-    // Each file in this directory holds the tests of one facet class under this describe; this one holds their base class, and type array branches.
+    // Each file in this directory holds the tests of one facet class under this describe; this one holds their base class, type array branches and
+    // nullable branches.
     describe('Any fragment', () => {
       // The abstract JSONSchemaFragmentFacet base class every facet class extends: its `name`, `fragment` and `collection`, the type-only `Type`, and its `{
       // collection, name }` options. Tested on the facets of the small recursive collection above, taken from a JSONSchemaCollectionFragmentFacet or
@@ -117,6 +130,28 @@ describe('Reflection', () => {
         expect(getJSONSchemaFragmentTypeBranches(model)[0]).toBe(model);
         const constant = { const: 1 } as const;
         expect(getJSONSchemaFragmentTypeBranches(constant)[0]).toBe(constant);
+      });
+    });
+
+    describe('Nullable branches', () => {
+      // getJSONSchemaNullableFragmentBranches, the runtime mirror of JSONSchemaNullableFragment / JSONSchemaNotNullableFragment, splitting a fragment flagged
+      // nullable by OpenAPI's `nullable: true` or Swagger 2.0's `x-nullable: true` into the fragment without its flags and `null` (see PLAN.md › Segment 9 ›
+      // Q4). Tested on inline `as const` fragments: the branches by `toEqual`, and their static type by AssertTypeEquality against the type layer's.
+      it('Splits a nullable fragment into the fragment without its flags, and null', () => {
+        const fragment = { type: 'string', enum: ['a'], nullable: true, title: 'x' } as const;
+        const branches = getJSONSchemaNullableFragmentBranches(fragment);
+        expect(branches).toEqual([{ type: 'string', enum: ['a'], title: 'x' }, { type: 'null' }]);
+        expect(true satisfies AssertTypeEquality<typeof branches, [JSONSchemaNotNullableFragment<typeof fragment>, { type: 'null' }] | undefined>).toBe(true);
+        expect(getJSONSchemaNullableFragmentBranches({ $ref: '#/definitions/A', 'x-nullable': true } as any)).toEqual([
+          { $ref: '#/definitions/A' },
+          { type: 'null' },
+        ]);
+      });
+
+      it('Does not split a fragment not flagged nullable', () => {
+        expect(getJSONSchemaNullableFragmentBranches({ type: 'string' })).toBe(undefined);
+        expect(getJSONSchemaNullableFragmentBranches({ type: 'string', nullable: false } as any)).toBe(undefined);
+        expect(getJSONSchemaNullableFragmentBranches({ type: 'string', nullable: 'true' } as any)).toBe(undefined);
       });
     });
   });

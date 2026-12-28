@@ -291,7 +291,8 @@ describe('Code generation: Schemas from JSON files', () => {
   // `satisfies`, or by generating TypeScript from a JSON file. Only the pure generateFiles is shown, over the shared schema above, so no file
   // is read or written; the `tsschema` command itself is covered by src/codegen/cli.test.ts.
   describe('Schemas declared as const', () => {
-    // Checking a schema declared in TypeScript against the exported TSSchemaJSONCollection type, and reading one of an earlier draft the same way.
+    // Checking a schema declared in TypeScript against the exported TSSchemaJSONCollection type, and reading one of an earlier draft, or an OpenAPI
+    // document, the same way.
     it('Checks a schema declared as const, without losing its literal types', () => {
       // Apply `satisfies` to the declared constant rather than to the literal, so keywords these types do not know are not rejected as excess properties
       const people = { $defs: { Person: { type: 'object', properties: { name: { type: 'string' } } } } } as const;
@@ -317,6 +318,44 @@ describe('Code generation: Schemas from JSON files', () => {
       expect([readingValue.minimum, readingValue.exclusiveMinimum]).toEqual([undefined, 0]);
       expect(true satisfies AssertTypeEquality<[typeof readingValue.minimum, typeof readingValue.exclusiveMinimum], [undefined, 0]>).toBe(true);
       expect(true satisfies AssertTypeEquality<typeof reading.Type, { value: number }>).toBe(true);
+    });
+
+    it('Checks and reads an OpenAPI document the same way', () => {
+      // An OpenAPI 3 document is a collection of its `components.schemas`, and OpenAPI 3.0's `nullable: true` reads as "or null", also next to an `allOf`
+      // of a single reference
+      const api = {
+        openapi: '3.0.3',
+        info: { title: 'Pets', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            Pet: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', nullable: true, example: 'Tom' },
+                owner: { allOf: [{ $ref: '#/components/schemas/Owner' }], nullable: true },
+              },
+              required: ['name', 'owner'],
+            },
+            Owner: { type: 'object', properties: { email: { type: 'string' } }, required: ['email'] },
+          },
+        },
+      } as const;
+      const checkedApi = api satisfies TSSchemaJSONCollection;
+      const pet = reflect(checkedApi).getDefinition('Pet');
+      type Pet = typeof pet.Type;
+      //   ^?
+      // Pet: { name: string | null; owner: { email: string } | null }
+      expect(true satisfies AssertTypeEquality<Pet, { name: string | null; owner: { email: string } | null }>).toBe(true);
+      const nameExamples = pet.getProperty('name').examples;
+      // Breakpoint: inspect `nameExamples`, OpenAPI's `example` read as the single example
+      expect(nameExamples).toEqual(['Tom']);
+      const nameNullable = pet.getProperty('name').typeDescriptor.nullable;
+      // Breakpoint: inspect `nameNullable`
+      expect(nameNullable).toBe(true);
+      const ownerEmail = pet.getProperty('owner.email').typeDescriptor.kind;
+      // Breakpoint: inspect `ownerEmail`, looked up through the nullable `allOf` of a reference
+      expect(ownerEmail).toBe('primitive');
     });
   });
 

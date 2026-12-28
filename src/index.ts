@@ -30,4 +30,5 @@ export type {
   TSSchemaAnnotations,
   TSSchemaDecoratorDescriptor,
   TSSchemaDecoratorValue,
+  TSSchemaDiscriminatorDescriptor,
 } from './reflection/index.js';

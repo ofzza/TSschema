@@ -6,7 +6,8 @@ import {
   JSONSchemaEnumFragmentFacet,
   JSONSchemaFragmentFacet,
   JSONSchemaModelFragmentFacet,
-  getJSONSchemaDefinitionsKeyword,
+  getJSONSchemaDefinitions,
+  getJSONSchemaDefinitionsPath,
   parseJSONSchema,
   parseJSONSchemaCollection,
   type JSONSchemaCollectionParsedFragment,
@@ -18,6 +19,8 @@ import { default as jsonSchema } from '../../../res/sidecar/schema.json';
 type JSONSchemaFixtureCollection = typeof jsonSchema;
 //   ^?
 import { default as draft7Schema } from '../../../res/sidecar/draft7.json';
+import { default as openapi3Schema } from '../../../res/sidecar/openapi3.json';
+import { default as swagger2Schema } from '../../../res/sidecar/swagger2.json';
 
 /**
  * Small collection, used in the tests below
@@ -40,10 +43,11 @@ describe('Reflection', () => {
     // Each file in this directory holds the tests of one facet class under this describe.
     describe('Collection fragment', () => {
       // JSONSchemaCollectionFragmentFacet: its static `is` (the runtime JSONSchemaFragmentIsCollection), the definition `names`, the `$defs` record of each
-      // definition's facets, the `keyword` they are kept in (`$defs`, or a draft 4 to 7 `definitions`), getJSONSchemaDefinitionsKeyword, and its own role
-      // as a facet of the whole schema. Tested on the small inline collection above (a root model next to `$defs` referencing each other), on the
-      // res/schema.json fixture, on res/draft7.json (a collection of `definitions`) and on inline collections with both keywords, constructing the collection
-      // facet directly. Each runtime `expect` on a parsed value is paired with an AssertTypeEquality on its static type.
+      // definition's facets, the `path` they are kept at (`$defs`, a draft 4 to 7 / Swagger 2.0 `definitions`, or OpenAPI 3 `components/schemas`),
+      // getJSONSchemaDefinitionsPath / getJSONSchemaDefinitions, and its own role as a facet of the whole schema. Tested on the small inline collection above
+      // (a root model next to `$defs` referencing each other), on the res/schema.json fixture, on res/draft7.json (a collection of `definitions`), on
+      // res/openapi3.json and res/swagger2.json (OpenAPI documents) and on inline collections with several places of definitions, constructing the
+      // collection facet directly. Each runtime `expect` on a parsed value is paired with an AssertTypeEquality on its static type.
       it('Detects a collection', () => {
         expect(JSONSchemaCollectionFragmentFacet.is(_schema)).toBe(true);
         expect(JSONSchemaCollectionFragmentFacet.is(jsonSchema)).toBe(true);
@@ -55,15 +59,19 @@ describe('Reflection', () => {
         expect(JSONSchemaCollectionFragmentFacet.is({ $defs: [] } as any)).toBe(false);
         expect(JSONSchemaCollectionFragmentFacet.is({ $defs: true } as any)).toBe(false);
         expect(JSONSchemaCollectionFragmentFacet.is({ definitions: [] } as any)).toBe(false);
-        expect(() => parseJSONSchemaCollection({ type: 'object' } as any)).toThrow('A JSON schema collection must contain a `$defs` or a `definitions` object');
+        expect(() => parseJSONSchemaCollection({ type: 'object' } as any)).toThrow(
+          'A JSON schema collection must contain a `$defs` or a `definitions` object, or `components.schemas`',
+        );
+        expect(JSONSchemaCollectionFragmentFacet.is({ components: {} } as any)).toBe(false);
+        expect(JSONSchemaCollectionFragmentFacet.is({ components: { schemas: [] } } as any)).toBe(false);
       });
 
       it('Parses a draft 4 to 7 collection, of `definitions`', () => {
         expect(JSONSchemaCollectionFragmentFacet.is(draft7Schema)).toBe(true);
-        expect(getJSONSchemaDefinitionsKeyword(draft7Schema)).toBe('definitions');
+        expect(getJSONSchemaDefinitionsPath(draft7Schema)).toBe('definitions');
         const collection = new JSONSchemaCollectionFragmentFacet(draft7Schema);
-        expect(collection.keyword).toBe('definitions');
-        expect(true satisfies AssertTypeEquality<typeof collection.keyword, 'definitions'>).toBe(true);
+        expect(collection.path).toBe('definitions');
+        expect(true satisfies AssertTypeEquality<typeof collection.path, 'definitions'>).toBe(true);
         expect(collection.names).toEqual(['Person', 'Role']);
         expect(true satisfies AssertTypeEquality<typeof collection.names, Array<'Person' | 'Role'>>).toBe(true);
         expect(collection.$defs.Person[0]).toBeInstanceOf(JSONSchemaModelFragmentFacet);
@@ -74,18 +82,58 @@ describe('Reflection', () => {
         expect(facets).toEqual([]);
       });
 
+      it('Parses an OpenAPI 3 document, of `components.schemas`', () => {
+        expect(JSONSchemaCollectionFragmentFacet.is(openapi3Schema)).toBe(true);
+        expect(getJSONSchemaDefinitionsPath(openapi3Schema)).toBe('components/schemas');
+        expect(getJSONSchemaDefinitions(openapi3Schema)).toBe(openapi3Schema.components.schemas);
+        expect(
+          true satisfies AssertTypeEquality<
+            ReturnType<typeof getJSONSchemaDefinitions<typeof openapi3Schema>>,
+            typeof openapi3Schema.components.schemas | undefined
+          >,
+        ).toBe(true);
+        const collection = new JSONSchemaCollectionFragmentFacet(openapi3Schema);
+        expect(collection.path).toBe('components/schemas');
+        expect(true satisfies AssertTypeEquality<typeof collection.path, 'components/schemas'>).toBe(true);
+        expect(collection.names).toEqual(['Pet', 'Animal', 'Cat', 'Dog', 'Owner', 'Size', 'Status']);
+        expect(collection.$defs.Owner[0]).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+        // The root fragment leaves `components` out: the document's other members (`openapi`, `info`, `paths`) are no keywords, so it has no facets
+        // (see PLAN.md › Segment 9 › Q11)
+        const [root, ...facets] = parseJSONSchema(openapi3Schema);
+        expect(root).toBeInstanceOf(JSONSchemaCollectionFragmentFacet);
+        expect(facets).toEqual([]);
+        type Root = JSONSchemaCollectionRootFragment<typeof openapi3Schema>;
+        expect(true satisfies AssertTypeEquality<Root['openapi'], '3.0.3'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentFacetOf<typeof openapi3Schema, undefined, Root>, never>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentType<Root, typeof openapi3Schema>, unknown>).toBe(true);
+      });
+
+      it('Parses a Swagger 2.0 document, of `definitions`', () => {
+        const collection = new JSONSchemaCollectionFragmentFacet(swagger2Schema);
+        expect([collection.path, collection.names]).toEqual(['definitions', ['Pet', 'Cat']]);
+        expect(true satisfies AssertTypeEquality<typeof collection.path, 'definitions'>).toBe(true);
+      });
+
+      it('Reads `definitions` over `components.schemas` when a collection has both', () => {
+        // See PLAN.md › Segment 9 › Q1
+        const both = { definitions: { A: { type: 'string' } }, components: { schemas: { B: { type: 'number' } } } } as const;
+        expect(getJSONSchemaDefinitionsPath(both)).toBe('definitions');
+        expect(new JSONSchemaCollectionFragmentFacet(both).names).toEqual(['A']);
+        expect(getJSONSchemaDefinitionsPath({ definitions: [], components: { schemas: {} } } as any)).toBe('components/schemas');
+      });
+
       it('Reads `$defs` over `definitions` when a collection has both', () => {
         // See PLAN.md › Segment 8 › Q1
         const both = { $defs: { A: { type: 'string' } }, definitions: { B: { type: 'number' } } } as const;
-        expect(getJSONSchemaDefinitionsKeyword(both)).toBe('$defs');
+        expect(getJSONSchemaDefinitionsPath(both)).toBe('$defs');
         const collection = new JSONSchemaCollectionFragmentFacet(both);
-        expect([collection.keyword, collection.names]).toEqual(['$defs', ['A']]);
-        expect(true satisfies AssertTypeEquality<typeof collection.keyword, '$defs'>).toBe(true);
+        expect([collection.path, collection.names]).toEqual(['$defs', ['A']]);
+        expect(true satisfies AssertTypeEquality<typeof collection.path, '$defs'>).toBe(true);
         expect(true satisfies AssertTypeEquality<typeof collection.names, Array<'A'>>).toBe(true);
         expect(true satisfies AssertTypeEquality<keyof JSONSchemaCollectionRootFragment<typeof both>, never>).toBe(true);
         // A `$defs` which is not an object is no collection's: `definitions` is read instead
-        expect(getJSONSchemaDefinitionsKeyword({ $defs: [], definitions: {} } as any)).toBe('definitions');
-        expect(getJSONSchemaDefinitionsKeyword({ type: 'string' })).toBe(undefined);
+        expect(getJSONSchemaDefinitionsPath({ $defs: [], definitions: {} } as any)).toBe('definitions');
+        expect(getJSONSchemaDefinitionsPath({ type: 'string' })).toBe(undefined);
       });
 
       it('Gets the names of all definitions of the collection', () => {

@@ -99,16 +99,36 @@ describe('Showcase', () => {
       });
 
       it('Parses a draft 4 to 7 collection of `definitions` the same way', () => {
-        // The collection facet reads `$defs`, or `definitions` if there is no `$defs`, and remembers which as its `keyword`: a `$ref` must name that keyword
-        // to resolve, its single pointer segment unescaped (`~1` to `/`, `~0` to `~`)
+        // The collection facet reads `$defs`, else `definitions`, else an OpenAPI 3 document's `components.schemas`, and remembers which as its `path`: a
+        // `$ref` must name that path (`#/<path>/<name>`) to resolve, its single pointer segment unescaped (`~1` to `/`, `~0` to `~`)
         const legacy = parseJSONSchemaCollection({ definitions: { 'a/b': { type: 'string' }, Ref: { $ref: '#/definitions/a~1b' } } } as const);
-        // Breakpoint: inspect `legacy`, its `keyword` and the `refName` of `Ref`
-        expect([legacy.keyword, legacy.names]).toEqual(['definitions', ['a/b', 'Ref']]);
-        type Keyword = typeof legacy.keyword;
+        // Breakpoint: inspect `legacy`, its `path` and the `refName` of `Ref`
+        expect([legacy.path, legacy.names]).toEqual(['definitions', ['a/b', 'Ref']]);
+        type Path = typeof legacy.path;
         //   ^?
-        // Keyword: 'definitions'
-        expect(true satisfies AssertTypeEquality<Keyword, 'definitions'>).toBe(true);
+        // Path: 'definitions'
+        expect(true satisfies AssertTypeEquality<Path, 'definitions'>).toBe(true);
         expect(legacy.$defs.Ref[0].refName).toBe('a/b');
+      });
+
+      it('Parses an OpenAPI 3 document by its `components.schemas`, and a nullable fragment as an implicit anyOf', () => {
+        // OpenAPI 3.0's `nullable: true` (and Swagger 2.0's `x-nullable: true`) reads as "or null": the fragment without the flag, and `null`
+        const openapi = parseJSONSchemaCollection({
+          openapi: '3.0.3',
+          components: { schemas: { Role: { type: 'string', enum: ['student', 'teacher'], nullable: true } } },
+        } as const);
+        // Breakpoint: inspect `openapi`, its `path` and the implicit `anyOf` facet of `Role`
+        expect([openapi.path, openapi.names]).toEqual(['components/schemas', ['Role']]);
+        type Path = typeof openapi.path;
+        //   ^?
+        // Path: 'components/schemas'
+        expect(true satisfies AssertTypeEquality<Path, 'components/schemas'>).toBe(true);
+        const [role] = openapi.$defs.Role;
+        expect(role.implicit).toBe(true);
+        type Role = typeof role.Type;
+        //   ^?
+        // Role: 'student' | 'teacher' | null
+        expect(true satisfies AssertTypeEquality<Role, 'student' | 'teacher' | null>).toBe(true);
       });
 
       it('Parses a schema with no $defs too, with no collection to resolve its references against', () => {

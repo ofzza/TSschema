@@ -21,7 +21,9 @@ import type {
   JSONSchemaFragmentTypeBranch,
   JSONSchemaModelFragment,
   JSONSchemaNotCollectionFragment,
+  JSONSchemaNotNullableFragment,
   JSONSchemaNotTypeFragment,
+  JSONSchemaNullableFragment,
   JSONSchemaNullTypeFragment,
   JSONSchemaObjectTypeFragment,
   JSONSchemaOneOfTypeFragment,
@@ -31,6 +33,7 @@ import type {
 import { JSONSchemaCollectionFragmentFacet } from './CollectionFragment.js';
 import {
   getJSONSchemaFragmentTypeBranches,
+  getJSONSchemaNullableFragmentBranches,
   type JSONSchemaCollectionRootFragment,
   type JSONSchemaFragmentFacet,
   type JSONSchemaFragmentFacetOptions,
@@ -54,17 +57,17 @@ import { JSONSchemaReferenceFragmentFacet } from './ReferenceFragment.js';
 /**
  * Parses a JSON schema, by every facet class its root fragment matches. The default way to parse a schema.
  *
- * A collection (a schema with `$defs`, or `definitions`) is parsed as a collection facet, parsing every definition by name, followed by the facets
- * of the root's other keywords (the schema with its `$defs` and `definitions` left out). The collection facet is the collection every `$ref` in the schema is resolved
+ * A collection (a schema with `$defs`, `definitions`, or OpenAPI 3 `components.schemas`) is parsed as a collection facet, parsing every definition
+ * by name, followed by the facets of the root's other keywords (the schema with its `$defs`, `definitions` and `components` left out). The collection facet is the collection every `$ref` in the schema is resolved
  * against. Any other schema is parsed with no such collection, so none of its `$ref` can be resolved.
  * @param fragment JSON schema to parse
  * @returns Facets of all fragment types the schema's root fragment matches, or an empty array if it matches none
  */
-export function parseJSONSchema<TFragment extends JSONSchema>(fragment: TFragment): Array<JSONSchemaFacet<TFragment>> {
+export function parseJSONSchema<TFragment extends JSONSchema | JSONSchemaCollection>(fragment: TFragment): Array<JSONSchemaFacet<TFragment>> {
   // Parse a collection, and its root fragment against it
   if (JSONSchemaCollectionFragmentFacet.is(fragment)) {
     const collection = new JSONSchemaCollectionFragmentFacet(fragment);
-    const { $defs: _defs, definitions: _definitions, ...root } = fragment;
+    const { $defs: _defs, definitions: _definitions, components: _components, ...root } = fragment as JSONSchemaCollection & { components?: unknown };
     return [collection, ...createJSONSchemaFragmentFacets(root as JSONSchemaNotCollectionFragment, { collection: collection })] as Array<
       JSONSchemaFacet<TFragment>
     >;
@@ -74,7 +77,7 @@ export function parseJSONSchema<TFragment extends JSONSchema>(fragment: TFragmen
 }
 
 /**
- * Parses a JSON schema collection (a schema with `$defs`, or `definitions`) as a collection facet alone, parsing every definition by name. The shortcut for
+ * Parses a JSON schema collection (a schema with `$defs`, `definitions`, or OpenAPI 3 `components.schemas`) as a collection facet alone, parsing every definition by name. The shortcut for
  * the common case of a schema used as a collection of definitions.
  *
  * Unlike `parseJSONSchema`, it does not parse the root's other keywords. Each call parses the schema anew, so the collection facet it returns is
@@ -84,7 +87,8 @@ export function parseJSONSchema<TFragment extends JSONSchema>(fragment: TFragmen
  */
 export function parseJSONSchemaCollection<TFragment extends JSONSchemaCollection>(fragment: TFragment): JSONSchemaCollectionFragmentFacet<TFragment> {
   // Reject a non-collection, only possible from untyped code
-  if (!JSONSchemaCollectionFragmentFacet.is(fragment)) throw new TypeError('A JSON schema collection must contain a `$defs` or a `definitions` object');
+  if (!JSONSchemaCollectionFragmentFacet.is(fragment))
+    throw new TypeError('A JSON schema collection must contain a `$defs` or a `definitions` object, or `components.schemas`');
   return new JSONSchemaCollectionFragmentFacet(fragment);
 }
 
@@ -94,6 +98,9 @@ export function parseJSONSchemaCollection<TFragment extends JSONSchemaCollection
 
 /**
  * Parses a JSON schema fragment, by instantiating every fragment facet type matching it.
+ *
+ * A fragment flagged nullable (see `getJSONSchemaNullableFragmentBranches`) is parsed as an implicit `anyOf` alone, holding the fragment without its
+ * nullable flags and `{ type: 'null' }`, as a value is of either.
  *
  * A `type` array naming `object`, `array` and / or `null` is split into branches first (see `getJSONSchemaFragmentTypeBranches`). A single branch is
  * parsed as if `type` named its group directly. Several branches are alternatives (a value is of one of them), so they are parsed as an implicit
@@ -108,6 +115,13 @@ export function createJSONSchemaFragmentFacets<
   TFragment extends JSONSchemaNotCollectionFragment,
   TName extends JSONSchemaDefinitionName<TSchema> | undefined = undefined,
 >(fragment: TFragment, options: JSONSchemaFragmentFacetOptions<TSchema, TName> = {}): Array<JSONSchemaFragmentFacetOf<TSchema, TName, TFragment>> {
+  // Parse a nullable fragment as an implicit `anyOf` of the fragment without its flags, and `null`
+  const nullable = getJSONSchemaNullableFragmentBranches(fragment);
+  if (nullable !== undefined)
+    return [new JSONSchemaAnyOfTypeFragmentFacet({ anyOf: nullable }, { ...options, implicit: true })] as Array<
+      JSONSchemaFragmentFacetOf<TSchema, TName, TFragment>
+    >;
+
   // Parse a single type array branch as is
   const branches = getJSONSchemaFragmentTypeBranches(fragment);
   if (branches.length === 1 && branches[0] !== fragment)
@@ -167,7 +181,7 @@ const _JSONSchemaTypeIndependentKeywords = ['const', 'enum', '$ref', 'allOf', 'a
  * collection facet and the facets of its root fragment (see `JSONSchemaCollectionRootFragment`), any other schema the facets of the
  * fragment itself, in the unspecified collection (`JSONSchemaCollection`) as no collection is known.
  */
-export type JSONSchemaFacet<TFragment extends JSONSchema> =
+export type JSONSchemaFacet<TFragment extends JSONSchema | JSONSchemaCollection> =
   // Collection
   TFragment extends JSONSchemaCollection
     ? JSONSchemaCollectionFragmentFacet<TFragment> | JSONSchemaFragmentFacetOf<TFragment, undefined, JSONSchemaCollectionRootFragment<TFragment>>
@@ -182,7 +196,7 @@ export type JSONSchemaFacet<TFragment extends JSONSchema> =
  *
  * A facet type matches when the fragment matches its fragment type (e.g. `JSONSchemaModelFragment`), as in `JSONSchemaFragmentType`. A union of
  * fragments infers the union of each fragment's facets, and a `type` array split into several branches (see `JSONSchemaFragmentTypeBranch`) infers
- * the implicit any-of-types facet holding them. A fragment with no keywords infers `never` (no facets), while the unspecified fragment
+ * the implicit any-of-types facet holding them, as does a nullable fragment (see `JSONSchemaNullableFragment`). A fragment with no keywords infers `never` (no facets), while the unspecified fragment
  * (`JSONSchemaNotCollectionFragment`) infers every facet type.
  */
 export type JSONSchemaFragmentFacetOf<
@@ -198,13 +212,16 @@ export type JSONSchemaFragmentFacetOf<
       : // Unspecified fragment: any facet
         JSONSchemaNotCollectionFragment extends TFragment
         ? _JSONSchemaAnyFragmentFacet<TSchema, TName, TFragment>
-        : // Type array split into several branches: the facets of the type independent keywords, and the implicit `anyOf`
-          JSONSchemaFragmentTypeBranch<TFragment> extends infer B extends JSONSchemaNotCollectionFragment
-          ? true extends _IsUnion<B>
-            ? _JSONSchemaFragmentFacetOf<TSchema, TName, TFragment> | _JSONSchemaImplicitAnyOfTypeFragmentFacet<TSchema, TName, B>
-            : // Single branch, or a fragment needing no split
-              _JSONSchemaFragmentFacetOf<TSchema, TName, B>
-          : never
+        : // Nullable fragment: the implicit `anyOf` of the fragment without its flags, and `null`
+          TFragment extends JSONSchemaNullableFragment
+          ? JSONSchemaAnyOfTypeFragmentFacet<TSchema, TName, { anyOf: ReadonlyArray<JSONSchemaNotNullableFragment<TFragment> | { type: 'null' }> }>
+          : // Type array split into several branches: the facets of the type independent keywords, and the implicit `anyOf`
+            JSONSchemaFragmentTypeBranch<TFragment> extends infer B extends JSONSchemaNotCollectionFragment
+            ? true extends _IsUnion<B>
+              ? _JSONSchemaFragmentFacetOf<TSchema, TName, TFragment> | _JSONSchemaImplicitAnyOfTypeFragmentFacet<TSchema, TName, B>
+              : // Single branch, or a fragment needing no split
+                _JSONSchemaFragmentFacetOf<TSchema, TName, B>
+            : never
     : never;
 
 /**

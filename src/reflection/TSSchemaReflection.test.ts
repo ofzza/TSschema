@@ -7,6 +7,8 @@ import type { TSSchemaPrimitiveTypeDescriptor, TSSchemaUnknownTypeDescriptor } f
 
 import { default as jsonSchema } from '../../res/sidecar/schema.json';
 import { default as draft7Schema } from '../../res/sidecar/draft7.json';
+import { default as openapi3Schema } from '../../res/sidecar/openapi3.json';
+import { default as swagger2Schema } from '../../res/sidecar/swagger2.json';
 
 /**
  * Schema collection with a model at its root, and models reached through references, combinators, arrays and objects of unknown shape
@@ -115,6 +117,39 @@ describe('Reflection', () => {
         expect(
           true satisfies AssertTypeEquality<typeof person.Type, { name: string; mentor?: typeof person.Type; role: 'admin' | 'user'; stale: unknown }>,
         ).toBe(true);
+      });
+
+      it('Reflects the definitions of an OpenAPI 3 document, of `components.schemas`', () => {
+        // res/openapi3.json: the root is the document without its definitions, which has no type keywords (see PLAN.md › Segment 9 › Q11)
+        const root = reflect(openapi3Schema);
+        expect(root.facets).toEqual([]);
+        expect(root.typeDescriptor.kind).toBe('unknown');
+        expect(true satisfies AssertTypeEquality<typeof root.Type, unknown>).toBe(true);
+        expect(root.definitionNames).toEqual(['Pet', 'Animal', 'Cat', 'Dog', 'Owner', 'Size', 'Status']);
+        const pet = root.getDefinition('Pet');
+        expect(pet.facets).toBe(root.collection?.$defs.Pet);
+        expect(pet.description).toBe('A cat or a dog, told apart by its kind');
+        expect(pet.discriminator).toEqual({ propertyName: 'kind', mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' } });
+        expect(true satisfies AssertTypeEquality<NonNullable<typeof pet.discriminator>['propertyName'], 'kind'>).toBe(true);
+        // A property is looked up through the `oneOf`, the `allOf`s and the nullable `allOf` of a reference
+        const kind = pet.getProperty('kind');
+        expect(kind.typeDescriptor.kind).toBe('anyOf');
+        const email = pet.getProperty('owner.email');
+        expect(email.typeDescriptor).toMatchObject({ kind: 'primitive', type: 'string', nullable: true });
+        expect(email.typeDescriptor.kind === 'primitive' && email.typeDescriptor.constraints.format).toBe('email');
+        const name = root.getDefinition('Animal').getProperty('name');
+        expect(name.examples).toEqual(['Tom']);
+        expect(true satisfies AssertTypeEquality<typeof name.examples, readonly ['Tom']>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof name.Type, string | null>).toBe(true);
+      });
+
+      it('Reflects the definitions of a Swagger 2.0 document, of `definitions`', () => {
+        const root = reflect(swagger2Schema);
+        const pet = root.getDefinition('Pet');
+        expect(pet.discriminator).toEqual({ propertyName: 'petType', mapping: {} });
+        expect(pet.getProperty('name').typeDescriptor).toMatchObject({ kind: 'primitive', type: 'string', nullable: true });
+        expect(true satisfies AssertTypeEquality<typeof pet.Type, { name: string | null; petType: string; tag?: string }>).toBe(true);
+        expect(root.getDefinition('Cat').getProperty('tag').examples).toEqual(['friendly']);
       });
 
       it('Reflects no definition by an unknown name', () => {
