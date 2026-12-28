@@ -96,6 +96,12 @@ a separate `<name>.enums.ts` file re-exported by the main generated file, keepin
   equivalents. Approach (2026-12-28): a lenient superset of drafts 4 to 2020-12, with no version detection; Tier 1 (`definitions`, `$ref`
   pointer escapes, draft 4 boolean exclusive bounds, a superset fragment type) taken by `PLAN.md` › Segment 8; tuples, dependencies, `$id` /
   `$dynamicRef`, draft 3 and the rest remain ideas.
+- OpenAPI compatibility (added 2026-12-28): reading the schemas of OpenAPI documents, in every layer. Tier 1: `components.schemas` /
+  `#/components/schemas/<name>` as a third place a collection keeps its definitions in (Swagger 2.0 keeps them in the root's `definitions`, read
+  since `PLAN.md` › Segment 8), so that OpenAPI 3.1 documents (whose schemas are 2020-12) mostly work. Tier 2: the schema dialect of OpenAPI 3.0
+  and Swagger 2.0: `nullable` / `x-nullable`, `example`, and `discriminator` (reflection only). Tier 3: YAML documents in code generation, `$ref`s
+  across files (shared with loading from several files, below), and nested `$defs` / `$id` in OpenAPI 3.1 component schemas. Approach
+  (2026-12-28): Tiers 1 and 2 taken by `PLAN.md` › Segment 9; Tier 3 remains an idea.
 - Loading a schema from more than one file or URL, synchronously or asynchronously (added 2026-11-17): resolving `$ref`s across files
   (`other.json#/$defs/X`, `$id`-based URLs).
 
@@ -128,6 +134,12 @@ Small: a focused library (2026-11-04). At most one zero-context review before ea
 - **Cross-file references at type level** (section 4, loading from several files). Type inference can only follow a `$ref` into another file if
   every schema is passed to it at compile time; asynchronous loading can only help the runtime layer. Loading files or URLs must also stay out of
   the browser-safe main entry (as `src/codegen/` does with its own subpath).
+- **OpenAPI `nullable` semantics differ between tools** (section 4, OpenAPI compatibility). OpenAPI 3.0.3 says `nullable` only extends `type`
+  (no effect without one, and `null` is not added to an `enum`), while generators (e.g. `allOf: [{ $ref }]` next to `nullable`) and consumers
+  commonly read it as "or `null`" on any schema. Taken by `PLAN.md` › Segment 9.
+- **Large OpenAPI documents at type level** (section 4, OpenAPI compatibility). A sidecar or `as const` document types the whole document, `paths`
+  included, though inference only walks `components.schemas`; a large document may slow the type checker or hit its limits. Taken by `PLAN.md` ›
+  Segment 9.
 
 ## Open points
 

@@ -268,10 +268,61 @@ told apart from the schema's structure, so `$schema` is not read. Tier 1 covers 
 - README: a note on the supported drafts under `# Usage`, a draft-07 showcase under "Schemas declared as const" (mirrored in
   `src/_showcase.test.ts`), and the Roadmap item marked partly available.
 
+## Segment 9: OpenAPI compatibility, Tiers 1 and 2
+
+Goal: read the schemas of OpenAPI 3.0 / 3.1 and Swagger 2.0 documents in every layer (type inference, reflection, code generation), from
+`SPEC.md` § 4 › OpenAPI compatibility, Tiers 1 and 2. Takes the pitfalls "OpenAPI `nullable` semantics differ between tools" (Q4) and "Large
+OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nested `$defs` / `$id` in OpenAPI 3.1) stays on the roadmap.
+
+### Decisions (2026-12-28)
+
+- Approved as a plan segment ("Approve both"), on `develop` ("develop (Recommended)").
+- Q1-Q12 as recommended ("Accept all (Recommended)"):
+  - Q1: a collection reads one place: `$defs`, else `definitions`, else `components.schemas` (an object `schemas` in an object `components`).
+  - Q2: `JSONSchemaDefinitionsKeyword` / `getJSONSchemaDefinitionsKeyword` / the collection facet's `keyword` / codegen's `_getDefinitionsKeyword`
+    are renamed `JSONSchemaDefinitionsPath` / `getJSONSchemaDefinitionsPath` / `path` / `_getDefinitionsPath`, valued `'$defs' | 'definitions' |
+    'components/schemas'`: the definitions' JSON pointer relative to the root, so that `#/${path}/<name>` is a definition's `$ref`. All internal.
+  - Q3: nested `components` are forbidden (`components?: never` on `JSONSchemaNotCollectionFragment`).
+  - Q4: `nullable: true` reads any fragment as "or `null`": as an implicit `anyOf` of the fragment without `nullable` / `x-nullable` and
+    `{ type: 'null' }`, in both layers (so an `enum` also accepts `null`, and `allOf: [{ $ref }]` / a `$ref` next to `nullable` are nullable);
+    descriptors get `nullable: true` through the existing `anyOf` handling. `nullable: false` is ignored. Rejected: strict OpenAPI 3.0.3 (only
+    extending `type`), and a hybrid of both.
+  - Q5: `x-nullable: true` is read exactly like `nullable: true`.
+  - Q6: the OpenAPI keywords are read in every schema, with no OpenAPI detection.
+  - Q7: they are not declared in the `JSONSchema` type; read with `getJSONSchemaKeyword`, like `x-enumNames`.
+  - Q8: `example` is folded into the `examples` annotation: `examples` if it is an array, else `[example]` if there is an `example`.
+  - Q9: `discriminator` is a new annotation, `{ propertyName, mapping } | undefined` (a new public type), Swagger 2.0's string form normalised to
+    `{ propertyName: <string>, mapping: {} }`; it never changes inferred types.
+  - Q10: fixtures `res/openapi3.json` (OpenAPI 3.0) and `res/swagger2.json`; no OpenAPI 3.1 fixture.
+  - Q11: `reflect(document)`'s root is the document without its definitions, which has no type keywords (`unknown`); documented, not special-cased.
+  - Q12: step 1 times `tsc` on a synthetic large document, and records the numbers here.
+
+### Steps
+
+1. Probe with `tsc` (working files): `JSONSchemaReferenceDefinitionName` over `#/components/schemas/<name>`; the `nullable` rewrite at the entry of
+   `JSONSchemaFragmentType` and of `JSONSchemaFragmentFacetOf` (the implicit `anyOf` holding a `ReadonlyArray`, as the router's does); and the
+   large-document timing (Q12: ~200 component schemas with a large `paths`, against the same schemas without `paths`).
+2. Rename (Q2), green on its own.
+3. Tier 1, type layer: `components.schemas` (Q1, Q3) in `CollectionFragment.ts` (collection, definitions, path, `JSONSchemaNotCollectionFragment`)
+   and `ReferenceFragment.ts`; `JSONSchemaCollectionRootFragment` leaving out `components`.
+4. Tier 1, runtime layer: the collection facet, `parseJSONSchema`, the reference facet's pattern, `TSSchemaReflection.ts`'s definition lookup;
+   codegen's collection detection, enum discovery and `Models` type (`Schema['components']['schemas']`).
+5. Tier 2: `nullable` / `x-nullable` (Q4-Q7) in `Fragment.ts` (type layer) and the router in `FragmentFacets.ts` with its type-level mirror;
+   descriptors, property lookup and their mirrors checked through the implicit `anyOf`; `example` (Q8) and `discriminator` (Q9) in
+   `Annotations.ts` with their type-level mirror; the new discriminator type exported from `src/index.ts` (type only).
+6. Fixtures (Q10), `npm run fixtures`; tests in every touched layer's `*.test.ts` / `*.test-d.ts` (runtime `expect`s paired with
+   `AssertTypeEquality`, `@ts-expect-error` negatives for Q3), purpose comments updated.
+7. Documentation: README (supported documents under `# Usage`, an OpenAPI showcase, the `nullable` reading, the annotations, Roadmap),
+   `src/_showcase.test.ts` and internal showcases, `CONTRIBUTE.md` glossary (Collection, Definition, Root fragment), `AGENTS.md` (Layout fixtures,
+   Exports, gotchas), `SPEC.md` § 4.
+8. Check: `npm run ci` green; README samples which are not showcases checked by hand if touched; built `dist/` modules imported first in turn;
+   published declarations still import only `json-schema`.
+
 ## Future segments (not planned yet)
 
 From SPEC.md section 4, each to be planned when picked up: `properties` without `type: 'object'` (first), value validation, `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
-model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async).
+model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async), OpenAPI compatibility Tier 3 (YAML documents, `$ref`s across files, nested `$defs` /
+`$id` in OpenAPI 3.1 component schemas).
 Also: per-layer README pages with live internal showcases (showroom proposal 12, deferred 2026-11-15).
 
 ## Known open issues

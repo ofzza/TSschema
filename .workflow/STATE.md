@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Implementation stage, `PLAN.md` › Segment 8: JSON schema versions, Tier 1, done. Next step: the next segment (see `PLAN.md` › Future segments).
+Implementation stage, `PLAN.md` › Segment 9: OpenAPI compatibility, Tiers 1 and 2, approved. Next step: its step 1 (probes).
 
 ## Open questions
 
@@ -59,3 +59,7 @@ Nothing.
 - 2026-12-28: Segment 8 checkpoint approved ("Approve and commit").
 - 2026-12-28: Released `0.1.0-beta.1` to NPM from `develop` ("Continue anyway"; "0.1.0-beta.1"; dist-tags `beta` and `latest`, "beta +
   latest").
+- 2026-12-28: OpenAPI compatibility added to `SPEC.md` § 4 (Tiers 1-3, with two pitfalls), the README Roadmap and `PLAN.md` ("save this as a
+  roadmap item"); Segment 9 (Tiers 1 and 2) drafted.
+- 2026-12-28: Segment 9 choices answered: "Accept all (Recommended)" (Q1-Q12).
+- 2026-12-28: `SPEC.md` § 4 › OpenAPI compatibility and Segment 9 approved ("Approve both"), on `develop`.

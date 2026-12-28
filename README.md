@@ -666,6 +666,9 @@ console.log(ada);
   superset (`definitions` next to `$defs`, JSON pointer escapes in `$ref`s, draft 4's boolean exclusive bounds), see [Usage](#usage). Still to come:
   tuples in both forms (`prefixItems` versus `items` / `additionalItems`), `dependencies` versus `dependentRequired` / `dependentSchemas`, and vendor
   keywords (`x-decorators`, `x-enumNames`) versus their 2020-12 equivalents.
+- **OpenAPI** - reading the schemas of OpenAPI documents: their `components.schemas`, and the schema dialect of OpenAPI 3.0 and Swagger 2.0
+  (`nullable`, `x-nullable`, `example`, `discriminator`). Not available yet: `components.schemas` is not read. Further on: YAML documents in code
+  generation, and `$ref`s across files.
 - **Multiple files and URLs** - loading a schema from more than one file or URL, synchronously or asynchronously, resolving `$ref`s across them. Not
   available yet: every `$ref` must point into the same schema's `$defs` (or `definitions`).
 
