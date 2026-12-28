@@ -2,9 +2,9 @@
  * Facets of JSON schema `const` fragments: the constant value.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaConstFragment, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaConstFragment, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
-import { isJSONSchemaObject } from './JSONSchema7.js';
+import { isJSONSchemaObject } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema const definition, which is any schema fragment containing a `const` property.
@@ -20,7 +20,7 @@ export class JSONSchemaConstFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a const definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaConstFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaConstFragment {
     return isJSONSchemaObject(fragment) && 'const' in fragment;
   }
 

@@ -1,17 +1,19 @@
 /**
  * Typescript utilities for inferring value types from JSON schema fragments.
  *
- * Builds on an override of the JSON Schema Draft 7 type which makes every property optionally read-only, so that schemas can be referenced as `as const`
- * constants and keep their literal types for inference.
+ * Builds on `JSONSchema`, a lenient superset of drafts 4 to 2020-12 overriding the Draft 7 type, which makes every property optionally read-only, so
+ * that schemas can be referenced as `as const` constants and keep their literal types for inference.
  */
 
-export type { JSONSchema7, JSONSchemaPrimitiveTypeName, JSONSchemaPrimitiveType, JSONSchemaPrimitiveTypeFromName } from './JSONSchema7.js';
+export type { JSONSchema, JSONSchemaPrimitiveTypeName, JSONSchemaPrimitiveType, JSONSchemaPrimitiveTypeFromName } from './JSONSchema.js';
 export type {
   JSONSchemaFragmentIsCollection,
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
   JSONSchemaFragmentIsNotCollection,
   JSONSchemaNotCollectionFragment,
+  JSONSchemaDefinitions,
+  JSONSchemaDefinitionsKeyword,
 } from './CollectionFragment.js';
 export type { JSONSchemaFragmentType, JSONSchemaFragmentTypeBranch } from './Fragment.js';
 export type { JSONSchemaModelFragment, JSONSchemaFragmentIsModel, JSONSchemaFragmentPropertyName, JSONSchemaModelFragmentType } from './ModelFragment.js';
@@ -25,4 +27,10 @@ export type { JSONSchemaAllOfTypeFragment, JSONSchemaFragmentIsAllOfType, JSONSc
 export type { JSONSchemaAnyOfTypeFragment, JSONSchemaFragmentIsAnyOfType, JSONSchemaAnyOfTypeFragmentType } from './AnyOfTypeFragment.js';
 export type { JSONSchemaOneOfTypeFragment, JSONSchemaFragmentIsOneOfType, JSONSchemaOneOfTypeFragmentType } from './OneOfTypeFragment.js';
 export type { JSONSchemaNotTypeFragment, JSONSchemaFragmentIsNotType, JSONSchemaNotTypeFragmentType } from './NotTypeFragment.js';
-export type { JSONSchemaReferenceFragment, JSONSchemaFragmentIsReference, JSONSchemaReferenceFragmentType } from './ReferenceFragment.js';
+export type {
+  JSONSchemaReferenceFragment,
+  JSONSchemaFragmentIsReference,
+  JSONSchemaReferenceFragmentType,
+  JSONSchemaReferenceDefinitionName,
+  JSONSchemaUnescapedPointerSegment,
+} from './ReferenceFragment.js';

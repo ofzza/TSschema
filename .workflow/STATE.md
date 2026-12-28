@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Implementation stage: `PLAN.md` › Segment 8 (JSON schema versions, Tier 1), approved. Next step: step 1 (the `tsc` probes).
+Implementation stage, `PLAN.md` › Segment 8: JSON schema versions, Tier 1, done. Next step: the next segment (see `PLAN.md` › Future segments).
 
 ## Open questions
 
@@ -55,3 +55,5 @@ Nothing.
 - 2026-12-28: Stop and report: a `.workflow/` working file was formatted with plain Prettier, skipping the agent-facing procedure; resumed ("Resume").
 - 2026-12-28: Segment 8 choices answered: "Q5 (b) ... accept recommendations for rest"; Segment 8 drafted, SPEC § 4 updated.
 - 2026-12-28: Segment 8 approved ("Approve"); files renamed `JSONSchema.ts` ("JSONSchema.ts (Recommended)").
+- 2026-12-28: Segment 8 implemented; notes in `PLAN.md` › Segment 8 › Implementation notes.
+- 2026-12-28: Segment 8 checkpoint approved ("Approve and commit").

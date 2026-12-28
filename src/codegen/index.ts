@@ -163,13 +163,24 @@ function _renderType(value: unknown, indent: string = ''): string {
 }
 
 /**
- * Checks if a JSON value is a JSON schema collection (an object with a `$defs` object)
+ * Checks if a JSON value is a JSON schema collection (an object with a `$defs` or a `definitions` object)
  *
  * @param json JSON value to check
  * @returns If the value is a JSON schema collection
  */
-function _isCollection(json: unknown): json is { $defs: Record<string, unknown> } {
-  return _isObject(json) && _isObject(json.$defs);
+function _isCollection(json: unknown): json is Record<string, unknown> {
+  return _getDefinitionsKeyword(json) !== undefined;
+}
+
+/**
+ * Gets the keyword a JSON schema collection keeps its definitions in: `$defs` if it has a `$defs` object, which wins over any `definitions`, or else
+ * `definitions` (as `JSONSchemaDefinitionsKeyword` does)
+ *
+ * @param json JSON value to check
+ * @returns Keyword the definitions are kept in, or `undefined` if the value is no collection
+ */
+function _getDefinitionsKeyword(json: unknown): '$defs' | 'definitions' | undefined {
+  return !_isObject(json) ? undefined : _isObject(json.$defs) ? '$defs' : _isObject(json.definitions) ? 'definitions' : undefined;
 }
 
 /**
@@ -303,11 +314,12 @@ function _renderModels(json: unknown, enumNames: Set<string> = new Set()): strin
     return `\nexport type Model = TSSchemaType<Schema>;\n`;
   }
   // Collection: a map of all models, and an alias per model
-  const aliases = Object.keys(json.$defs)
+  const keyword = _getDefinitionsKeyword(json) as '$defs' | 'definitions';
+  const aliases = Object.keys(json[keyword] as Record<string, unknown>)
     .filter((name) => _isUsableName(name) && !enumNames.has(name))
     .map((name) => `export type ${name} = Models[${JSON.stringify(name)}];\n`)
     .join('');
-  return `\nexport type Models = { [K in keyof Schema['$defs'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };\n${aliases}`;
+  return `\nexport type Models = { [K in keyof Schema['${keyword}'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };\n${aliases}`;
 }
 
 /**

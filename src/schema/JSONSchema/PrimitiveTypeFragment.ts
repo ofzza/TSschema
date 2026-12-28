@@ -3,7 +3,7 @@
  * detection and value type inference.
  */
 
-import type { JSONSchema7, JSONSchemaPrimitiveTypeName, JSONSchemaPrimitiveTypeFromName } from './JSONSchema7.js';
+import type { JSONSchema, JSONSchemaPrimitiveTypeName, JSONSchemaPrimitiveTypeFromName } from './JSONSchema.js';
 import type { JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 
 /**
@@ -17,7 +17,7 @@ export type JSONSchemaPrimitiveTypeFragment = JSONSchemaNotCollectionFragment & 
  * Determines if a JSON schema fragment is a primitive type definition (i.e., contains a `type` property naming a primitive type, or an array of primitive
  * type names).
  */
-export type JSONSchemaFragmentIsPrimitiveType<T extends JSONSchema7> = T extends JSONSchemaPrimitiveTypeFragment ? true : false;
+export type JSONSchemaFragmentIsPrimitiveType<T extends JSONSchema> = T extends JSONSchemaPrimitiveTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema primitive type definition. An array of type names infers the union of their types.
  */

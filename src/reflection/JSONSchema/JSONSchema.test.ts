@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import type { AssertTypeEquality } from '@ofzza/tsstd';
-import type { JSONSchema7, JSONSchemaPrimitiveTypeName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaPrimitiveTypeName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaPrimitiveTypeNames, getJSONSchemaKeyword, isJSONSchemaObject, isJSONSchemaPrimitiveTypeName, type JSONSchemaKeyword } from './index.js';
 
 describe('Reflection', () => {
-  // Runtime tests of JSONSchema7.ts, the runtime counterpart of the type layer's src/schema/JSONSchema/JSONSchema7.test-d.ts (its `JSONSchema > Primitive types`
+  // Runtime tests of JSONSchema.ts, the runtime counterpart of the type layer's src/schema/JSONSchema/JSONSchema.test-d.ts (its `JSONSchema > Primitive types`
   // mirrored as `Reflection > Primitive types`), plus the runtime only schema object check and keyword reader.
   describe('Primitive types', () => {
     // JSONSchemaPrimitiveTypeNames and isJSONSchemaPrimitiveTypeName, checked by runtime expects against the type layer's JSONSchemaPrimitiveTypeName, which
@@ -60,7 +60,7 @@ describe('Reflection', () => {
 
     it('Infers an optional keyword as possibly undefined', () => {
       // E.g. the keywords of the unspecified fragment, which declares them all as optional
-      expect(true satisfies AssertTypeEquality<JSONSchemaKeyword<JSONSchema7, 'minimum', number>, number | undefined>).toBe(true);
+      expect(true satisfies AssertTypeEquality<JSONSchemaKeyword<JSONSchema, 'minimum', number>, number | undefined>).toBe(true);
     });
   });
 });

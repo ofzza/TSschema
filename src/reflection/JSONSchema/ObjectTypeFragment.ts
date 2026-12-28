@@ -2,9 +2,9 @@
  * Facets of JSON schema `type: "object"` fragments without `properties`: the validation keywords applying to objects.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaObjectTypeFragment } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaObjectTypeFragment } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
-import { getJSONSchemaKeyword, type JSONSchemaKeyword } from './JSONSchema7.js';
+import { getJSONSchemaKeyword, type JSONSchemaKeyword } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema object type definition, which is any schema fragment containing a `type="object"` property and no `properties` property (one
@@ -21,7 +21,7 @@ export class JSONSchemaObjectTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is an object type definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaObjectTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaObjectTypeFragment {
     return fragment?.type === 'object' && fragment?.['properties'] === undefined;
   }
 

@@ -53,7 +53,7 @@ Terms are listed in the order they build on each other. Use them as defined here
 
 - **Schema** - a whole JSON schema document, as passed to `reflect` or the type utilities.
 - **Keyword** - one property of a schema object with a JSON schema meaning (`type`, `properties`, `$ref`, `anyOf`, ...). A **vendor keyword** is one
-  JSON schema does not define, prefixed `x-` (`x-enumNames`, `x-decorators`); the `JSONSchema7` type does not declare them, so they are read with
+  JSON schema does not define, prefixed `x-` (`x-enumNames`, `x-decorators`); the `JSONSchema` type does not declare them, so they are read with
   `getJSONSchemaKeyword` and never added to the type layer's fragment types.
 - **Constraint** - a validation keyword which limits the values of one type of values only: a number (`minimum`, `maximum`, `exclusiveMinimum`,
   `exclusiveMaximum`, `multipleOf`), a string (`minLength`, `maxLength`, `pattern`, `contentEncoding`), an array (`minItems`, `maxItems`,
@@ -69,11 +69,14 @@ Terms are listed in the order they build on each other. Use them as defined here
 - **Fragment** - any schema object within a schema, the schema included: a definition, a property's schema, an `anyOf` member, an array's `items`, ...
   The superterm of definition, root fragment and property (see [How the terms relate](#how-the-terms-relate)). _Not_ a `$defs` entry specifically:
   that is a definition.
-- **Collection** - a schema with `$defs`, i.e. one defining named fragments. _Unspecified collection_: the wide default type `JSONSchemaCollection`,
-  standing for "no collection known".
-- **Definition** - a named fragment of a collection, i.e. an entry of its `$defs`, addressed as `#/$defs/<definition name>`. Its name is the
-  **definition name** (`JSONSchemaDefinitionName`, `TSSchemaDefinitionName`).
-- **Root fragment** - a collection with its `$defs` left out (`JSONSchemaCollectionRootFragment`), or a schema with no `$defs` as is: what `reflect` reflects.
+- **Collection** - a schema with `$defs` (or, in drafts 4 to 7, `definitions`), i.e. one defining named fragments. It reads exactly one of the two
+  keywords, `$defs` winning (`JSONSchemaDefinitionsKeyword`). _Unspecified collection_: the wide default type `JSONSchemaCollection`, standing for "no
+  collection known".
+- **Definition** - a named fragment of a collection, i.e. an entry of its `$defs` (or `definitions`), addressed as `#/$defs/<definition name>` (or
+  `#/definitions/<definition name>`, its JSON pointer escapes unescaped). Its name is the **definition name** (`JSONSchemaDefinitionName`,
+  `TSSchemaDefinitionName`).
+- **Root fragment** - a collection with its `$defs` and `definitions` left out (`JSONSchemaCollectionRootFragment`), or a schema with neither as is:
+  what `reflect` reflects.
 - **Model** - a fragment of `type: 'object'` with `properties`. An object fragment without `properties` is _not_ a model.
 - **Property** - a named entry of a model's `properties`, and the fragment it names. Its name is the **property name**. Whether it is required is up to
   its model's `required` keyword, never the property itself.
@@ -100,7 +103,7 @@ Terms are listed in the order they build on each other. Use them as defined here
   by keyword; navigating it is reflection.
 - **Facet** - one keyword's parsed view of a fragment: an instance of a `JSONSchema<Kind>FragmentFacet` class. A fragment has as many facets as it has
   keywords matching a facet class, possibly none (e.g. `{ type: 'string', enum: [...] }` has a primitive type facet and an enum facet).
-- **Collection facet** - the facet of a collection's `$defs`, holding the facets of every definition by definition name. Every facet and reflection of
+- **Collection facet** - the facet of a collection's `$defs` (or `definitions`), holding the facets of every definition by definition name. Every facet and reflection of
   the same schema holds it as its **`collection`**, which `$ref`s are resolved against.
 - **Nested fragment** - a fragment owned by another (a property's schema, an `anyOf` member, `items`), parsed with no name.
 - **Reflection** - one object per fragment, holding all of its facets plus where it was reached from: a **fragment reflection** (the base class, and the
@@ -137,7 +140,7 @@ Terms are listed in the order they build on each other. Use them as defined here
 - A **fragment** is the superterm: a definition, the root fragment and a property's schema are all fragments, and so are `anyOf` members and `items`.
 - A fragment is parsed into zero or more **facets**, one per keyword; a **reflection** holds all facets of one fragment, and describes its type by one
   **type descriptor** built from them, holding the **constraints** its facets parsed. Its **annotations** are read from the fragment itself.
-- A **definition** and a **property** are fragments with a name, given by their position (`$defs`, `properties`): their reflections are the definition
+- A **definition** and a **property** are fragments with a name, given by their position (`$defs` or `definitions`, `properties`): their reflections are the definition
   and property reflections, and their wrappers the fragment and property wrappers.
 - A **wrapper** (type layer) and a **reflection** (runtime layer) play the same role - a fragment plus where it came from - and agree on every name
   and value type.

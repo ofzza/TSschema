@@ -4,7 +4,7 @@
  */
 
 import type {
-  JSONSchema7,
+  JSONSchema,
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
   JSONSchemaFragmentPropertyName,
@@ -12,7 +12,7 @@ import type {
 } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentFacets } from './FragmentFacets.js';
-import { getJSONSchemaKeyword, isJSONSchemaObject, type JSONSchemaKeyword } from './JSONSchema7.js';
+import { getJSONSchemaKeyword, isJSONSchemaObject, type JSONSchemaKeyword } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema model definition, which is any object schema fragment containing `properties`. Parses each property's fragment on
@@ -29,7 +29,7 @@ export class JSONSchemaModelFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a model definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaModelFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaModelFragment {
     return fragment?.type === 'object' && isJSONSchemaObject(fragment?.['properties']);
   }
 

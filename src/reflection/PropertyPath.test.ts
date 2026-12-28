@@ -14,6 +14,9 @@ import {
   type JSONSchemaPropertyShapeIsUnknown,
 } from './PropertyPath.js';
 
+import { default as draft7Schema } from '../../res/sidecar/draft7.json';
+type _Draft7Schema = typeof draft7Schema;
+
 /**
  * Schema collection reaching models in every supported way
  */
@@ -66,8 +69,8 @@ describe('Reflection', () => {
 
     describe('Shapes', () => {
       // getJSONSchemaPropertyShapes, the runtime walk to every model reachable from a fragment, next to its type-level mirrors JSONSchemaReachablePropertyName
-      // and JSONSchemaPropertyShapeIsUnknown. Each case parses a definition of the `_schema` collection above (built to reach models in every supported way)
-      // and asserts the runtime shapes or names and the inferred ones side by side.
+      // and JSONSchemaPropertyShapeIsUnknown. Each case parses a definition of the `_schema` collection above (built to reach models in every supported way),
+      // or of res/draft7.json (references into `definitions`), and asserts the runtime shapes or names and the inferred ones side by side.
       it('Reaches a model directly', () => {
         const shapes = _shapes('Cat');
         expect(shapes.length).toBe(1);
@@ -91,6 +94,22 @@ describe('Reflection', () => {
         expect(_shapes('Loop').length).toBe(1);
         expect(_shapes('Both').length).toBe(1);
         expect(true satisfies AssertTypeEquality<JSONSchemaReachablePropertyName<_Schema['$defs']['Loop'], _Schema>, 'name' | 'lives'>).toBe(true);
+      });
+
+      it('Reaches models through references into a draft 4 to 7 collection, of `definitions`', () => {
+        // res/draft7.json: `mentor` is a `#/definitions/Person` reference, `stale` a `#/$defs/Role` one, which a collection of `definitions` can not resolve
+        // (see PLAN.md › Segment 8 › Q1), so it is of unknown shape
+        const person = parseJSONSchemaCollection(draft7Schema).$defs.Person[0];
+        expect(getJSONSchemaPropertyShapesNames(getJSONSchemaPropertyShapes(person.properties.mentor))).toEqual(['name', 'mentor', 'role', 'stale']);
+        type Person = _Draft7Schema['definitions']['Person'];
+        expect(
+          true satisfies AssertTypeEquality<
+            JSONSchemaReachablePropertyName<Person['properties']['mentor'], _Draft7Schema>,
+            'name' | 'mentor' | 'role' | 'stale'
+          >,
+        ).toBe(true);
+        expect(getJSONSchemaPropertyShapes(person.properties.stale)).toEqual([undefined]);
+        expect(true satisfies AssertTypeEquality<JSONSchemaPropertyShapeIsUnknown<Person['properties']['stale'], _Draft7Schema>, true>).toBe(true);
       });
 
       it('Reaches the model of a nullable model', () => {

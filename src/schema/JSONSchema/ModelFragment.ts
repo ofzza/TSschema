@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema model fragments (`type: "object"` with `properties`): detection, property names and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 import type { JSONSchemaFragmentType } from './Fragment.js';
 
@@ -10,11 +10,11 @@ import type { JSONSchemaFragmentType } from './Fragment.js';
  * Represents a JSON schema model definition, which is any object schema fragment containing `properties`.
  * TODO: Support `boolean schemas (valid JSON schema)`, `propertyNames`, `patternProperties`, `additionalProperties`, `minProperties`, `maxProperties`, `readOnly`. `writeOnly`
  */
-export type JSONSchemaModelFragment = JSONSchemaNotCollectionFragment & { type: 'object'; properties: Record<string, JSONSchema7> };
+export type JSONSchemaModelFragment = JSONSchemaNotCollectionFragment & { type: 'object'; properties: Record<string, JSONSchema> };
 /**
  * Determines if a JSON schema fragment is a model definition (i.e., an object with `properties`).
  */
-export type JSONSchemaFragmentIsModel<T extends JSONSchema7> = T extends JSONSchemaModelFragment ? true : false;
+export type JSONSchemaFragmentIsModel<T extends JSONSchema> = T extends JSONSchemaModelFragment ? true : false;
 /**
  * Gets the names of all properties defined in a JSON schema model definition's `properties`. The default, unspecified model infers `string | number`.
  */
@@ -32,7 +32,7 @@ export type JSONSchemaModelFragmentType<
   TSchemaCollection extends JSONSchemaCollection = JSONSchemaCollection,
 > = T extends {
   type: 'object';
-  properties: infer P extends Record<string, JSONSchema7>;
+  properties: infer P extends Record<string, JSONSchema>;
 }
   ? // Homomorphic mapped types: replace the `readonly` / `?` modifiers they would otherwise copy from the schema literal, making required properties
     // required and all other properties optional, then flatten their intersection into a single object type

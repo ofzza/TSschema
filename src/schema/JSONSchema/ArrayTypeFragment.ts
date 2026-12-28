@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `type: "array"` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 import type { JSONSchemaFragmentType } from './Fragment.js';
 
@@ -16,7 +16,7 @@ export type JSONSchemaArrayTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is an array type definition (i.e., contains a `type="array"` property and an optional `items` property).
  */
-export type JSONSchemaFragmentIsArrayType<T extends JSONSchema7> = T extends JSONSchemaArrayTypeFragment ? true : false;
+export type JSONSchemaFragmentIsArrayType<T extends JSONSchema> = T extends JSONSchemaArrayTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema array type definition. An array with no (single schema) `items` infers `Array<unknown>`.
  * TODO: Support tuple `items` / `prefixItems`

@@ -2,7 +2,7 @@
  * Facets of JSON schema `anyOf` fragments: the facets of each listed fragment.
  */
 
-import type { JSONSchema7, JSONSchemaAnyOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaAnyOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentsFacets } from './FragmentFacets.js';
 
@@ -20,7 +20,7 @@ export class JSONSchemaAnyOfTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is an any-of-types definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaAnyOfTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaAnyOfTypeFragment {
     return fragment?.['anyOf'] instanceof Array;
   }
 

@@ -8,7 +8,7 @@
  */
 
 import type {
-  JSONSchema7,
+  JSONSchema,
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
   JSONSchemaFragmentType,
@@ -16,7 +16,7 @@ import type {
   JSONSchemaNotCollectionFragment,
 } from '../../schema/JSONSchema/index.js';
 import type { JSONSchemaCollectionFragmentFacet } from './CollectionFragment.js';
-import { isJSONSchemaPrimitiveTypeName } from './JSONSchema7.js';
+import { isJSONSchemaPrimitiveTypeName } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema fragment. Base class of every per-keyword fragment facet: a fragment carrying several keywords is parsed by an instance
@@ -25,7 +25,7 @@ import { isJSONSchemaPrimitiveTypeName } from './JSONSchema7.js';
 export abstract class JSONSchemaFragmentFacet<
   TSchema extends JSONSchemaCollection,
   TName extends JSONSchemaDefinitionName<TSchema> | undefined = JSONSchemaDefinitionName<TSchema> | undefined,
-  TFragment extends JSONSchema7 = JSONSchemaNotCollectionFragment,
+  TFragment extends JSONSchema = JSONSchemaNotCollectionFragment,
 > {
   /**
    * Value type inferred from the parsed fragment (see `JSONSchemaFragmentType`), or from its root fragment for a collection (see
@@ -126,15 +126,16 @@ export function getJSONSchemaFragmentTypeBranches<TFragment extends JSONSchemaNo
 }
 
 /**
- * Gets the root fragment of a JSON schema collection, i.e. the collection with its `$defs` left out
+ * Gets the root fragment of a JSON schema collection, i.e. the collection with its `$defs` and `definitions` left out (both, as a `definitions` next
+ * to `$defs` is ignored, see `JSONSchemaDefinitionsKeyword`)
  */
 export type JSONSchemaCollectionRootFragment<TSchema extends JSONSchemaCollection> =
-  Omit<TSchema, '$defs'> extends infer F extends JSONSchemaNotCollectionFragment ? F : never;
+  Omit<TSchema, '$defs' | 'definitions'> extends infer F extends JSONSchemaNotCollectionFragment ? F : never;
 
 /**
  * Infers the value type of a parsed fragment: of its root fragment for a collection, of the fragment itself otherwise
  */
-type _JSONSchemaParsedFragmentType<TFragment extends JSONSchema7, TSchema extends JSONSchemaCollection> =
+type _JSONSchemaParsedFragmentType<TFragment extends JSONSchema, TSchema extends JSONSchemaCollection> =
   // Collection
   TFragment extends JSONSchemaCollection
     ? JSONSchemaFragmentType<JSONSchemaCollectionRootFragment<TFragment>, TSchema>

@@ -2,10 +2,10 @@
  * Facets of JSON schema `type: "array"` fragments: the facets of their `items` fragment, and the validation keywords applying to arrays.
  */
 
-import type { JSONSchema7, JSONSchemaArrayTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaArrayTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentFacets } from './FragmentFacets.js';
-import { getJSONSchemaKeyword, type JSONSchemaKeyword } from './JSONSchema7.js';
+import { getJSONSchemaKeyword, type JSONSchemaKeyword } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema array type definition, which is any schema fragment containing a `type="array"` property and an optional `items` property.
@@ -22,7 +22,7 @@ export class JSONSchemaArrayTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is an array type definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaArrayTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaArrayTypeFragment {
     return fragment?.type === 'array';
   }
 

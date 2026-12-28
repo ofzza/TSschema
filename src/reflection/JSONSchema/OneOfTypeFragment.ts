@@ -2,7 +2,7 @@
  * Facets of JSON schema `oneOf` fragments: the facets of each listed fragment.
  */
 
-import type { JSONSchema7, JSONSchemaOneOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaOneOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentsFacets } from './FragmentFacets.js';
 
@@ -20,7 +20,7 @@ export class JSONSchemaOneOfTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a one-of-types definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaOneOfTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaOneOfTypeFragment {
     return fragment?.['oneOf'] instanceof Array;
   }
 

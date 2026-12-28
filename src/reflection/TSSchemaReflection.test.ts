@@ -6,6 +6,7 @@ import { TSSchemaDefinitionReflection, TSSchemaFragmentReflection, TSSchemaPrope
 import type { TSSchemaPrimitiveTypeDescriptor, TSSchemaUnknownTypeDescriptor } from './TypeDescriptor.js';
 
 import { default as jsonSchema } from '../../res/sidecar/schema.json';
+import { default as draft7Schema } from '../../res/sidecar/draft7.json';
 
 /**
  * Schema collection with a model at its root, and models reached through references, combinators, arrays and objects of unknown shape
@@ -98,6 +99,22 @@ describe('Reflection', () => {
         const dog = pet.getDefinition('Dog');
         expect(dog.name).toBe('Dog');
         expect(true satisfies AssertTypeEquality<typeof dog.name, 'Dog'>).toBe(true);
+      });
+
+      it('Reflects a definition of a draft 4 to 7 collection, of `definitions`', () => {
+        // res/draft7.json: the definition reflection reads its annotations from its fragment in `definitions`, and resolves its `#/definitions/` references
+        const root = reflect(draft7Schema);
+        expect(root.definitionNames).toEqual(['Person', 'Role']);
+        const person = root.getDefinition('Person');
+        expect(person.description).toBe('A person, mentored by another');
+        expect(true satisfies AssertTypeEquality<typeof person.description, 'A person, mentored by another'>).toBe(true);
+        expect(person.facets).toBe(root.collection?.$defs.Person);
+        expect(person.getProperty('mentor.mentor.name').typeDescriptor.kind).toBe('primitive');
+        expect(person.getProperty('role').typeDescriptor.kind).toBe('reference');
+        expect(person.getProperty('stale').typeDescriptor.kind).toBe('unknown');
+        expect(
+          true satisfies AssertTypeEquality<typeof person.Type, { name: string; mentor?: typeof person.Type; role: 'admin' | 'user'; stale: unknown }>,
+        ).toBe(true);
       });
 
       it('Reflects no definition by an unknown name', () => {

@@ -55,8 +55,9 @@ type Schema = typeof schema;
 
 describe('Showcase', () => {
   // Internal showcase of src/reflection/JSONSchema/, the JSON schema base of the runtime layer: parsing a schema into facets, as the type layer's showcase
-  // (src/schema/JSONSchema/_showcase.test-d.ts) walks through the fragment types the facets are typed by. Every example parses the small inline `as const` schema
-  // above (a root model next to `$defs` with a recursive model and an enum), with runtime expects paired with AssertTypeEquality.
+  // (src/schema/JSONSchema/_showcase.test.ts) walks through the fragment types the facets are typed by. Every example but one (a draft 4 to 7 collection of
+  // `definitions`) parses the small inline `as const` schema above (a root model next to `$defs` with a recursive model and an enum), with runtime expects
+  // paired with AssertTypeEquality.
   describe('JSONSchema fragment facets', () => {
     // Each nested describe shows one aspect of the facets, in the order they build on each other.
     describe('Parsing a schema', () => {
@@ -95,6 +96,19 @@ describe('Showcase', () => {
         // Names: Array<'Person' | 'Role'>
         expect(true satisfies AssertTypeEquality<Names, Array<'Person' | 'Role'>>).toBe(true);
         expect(collection.$defs.Person[0]).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+      });
+
+      it('Parses a draft 4 to 7 collection of `definitions` the same way', () => {
+        // The collection facet reads `$defs`, or `definitions` if there is no `$defs`, and remembers which as its `keyword`: a `$ref` must name that keyword
+        // to resolve, its single pointer segment unescaped (`~1` to `/`, `~0` to `~`)
+        const legacy = parseJSONSchemaCollection({ definitions: { 'a/b': { type: 'string' }, Ref: { $ref: '#/definitions/a~1b' } } } as const);
+        // Breakpoint: inspect `legacy`, its `keyword` and the `refName` of `Ref`
+        expect([legacy.keyword, legacy.names]).toEqual(['definitions', ['a/b', 'Ref']]);
+        type Keyword = typeof legacy.keyword;
+        //   ^?
+        // Keyword: 'definitions'
+        expect(true satisfies AssertTypeEquality<Keyword, 'definitions'>).toBe(true);
+        expect(legacy.$defs.Ref[0].refName).toBe('a/b');
       });
 
       it('Parses a schema with no $defs too, with no collection to resolve its references against', () => {

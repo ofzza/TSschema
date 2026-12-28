@@ -6,8 +6,12 @@ import {
   JSONSchemaEnumFragmentFacet,
   JSONSchemaModelFragmentFacet,
   JSONSchemaReferenceFragmentFacet,
+  unescapeJSONSchemaPointerSegment,
   type JSONSchemaFragmentFacetOf,
 } from './index.js';
+
+import { default as draft7Schema } from '../../../res/sidecar/draft7.json';
+import { default as edgeSchema } from '../../../res/sidecar/edge.json';
 
 /**
  * Small collection, used in the tests below: references resolving to a fragment, recursively, and not resolving at all
@@ -32,8 +36,9 @@ describe('Reflection', () => {
     describe('$Ref fragment', () => {
       // JSONSchemaReferenceFragmentFacet: its static `is` (the runtime JSONSchemaFragmentIsReference), the `refName` parsed on construction, the `ref` facets
       // resolved against the collection on access, and the type-only `Type`. Facets are taken from a JSONSchemaCollectionFragmentFacet parsing the small inline
-      // collection above, whose references resolve, recurse, or do not resolve (missing, external, a JSON pointer). Each runtime `expect` on a parsed value is
-      // paired with an AssertTypeEquality on its static type.
+      // collection above, whose references resolve, recurse, or do not resolve (missing, external, a JSON pointer), and from res/draft7.json (references into
+      // `definitions`, and one naming `$defs`) and res/edge.json (definition names needing JSON pointer escapes); and unescapeJSONSchemaPointerSegment. Each
+      // runtime `expect` on a parsed value is paired with an AssertTypeEquality on its static type.
       it('Detects a reference', () => {
         expect(JSONSchemaReferenceFragmentFacet.is({ $ref: '#/$defs/Role' })).toBe(true);
         expect(JSONSchemaReferenceFragmentFacet.is({ $ref: 'https://example.com/schema.json' })).toBe(true);
@@ -57,10 +62,52 @@ describe('Reflection', () => {
         expect(missing.refName).toBe(undefined);
         expect(true satisfies AssertTypeEquality<typeof missing.refName, undefined>).toBe(true);
         expect(collection.$defs.External[0].refName).toBe(undefined);
-        // JSON pointers are not supported (yet): a reference can only point directly into `$defs`
+        // Deeper JSON pointers are not supported (yet): a reference can only point directly at a definition
         const nested = collection.$defs.Nested[0];
         expect(nested.refName).toBe(undefined);
         expect(true satisfies AssertTypeEquality<typeof nested.refName, undefined>).toBe(true);
+      });
+
+      it('Gets the name of a fragment of a draft 4 to 7 collection, of `definitions`', () => {
+        const person = new JSONSchemaCollectionFragmentFacet(draft7Schema).$defs.Person[0];
+        expect(person).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+        const [mentor] = person.properties.mentor;
+        expect(mentor.refName).toBe('Person');
+        expect(mentor.ref).toEqual([person]);
+        expect(true satisfies AssertTypeEquality<typeof mentor.refName, 'Person'>).toBe(true);
+        expect(person.properties.role[0].refName).toBe('Role');
+        expect(true satisfies AssertTypeEquality<(typeof person.properties.role)[0]['refName'], 'Role'>).toBe(true);
+      });
+
+      it('Gets no name for a reference naming the keyword the collection does not read', () => {
+        // See PLAN.md › Segment 8 › Q1: `#/$defs/Role` points to nothing in a collection of `definitions`
+        const [stale] = new JSONSchemaCollectionFragmentFacet(draft7Schema).$defs.Person[0].properties.stale;
+        expect([stale.refName, stale.ref]).toEqual([undefined, undefined]);
+        expect(true satisfies AssertTypeEquality<typeof stale.refName, undefined>).toBe(true);
+        const definitions = new JSONSchemaCollectionFragmentFacet({ $defs: { A: { $ref: '#/definitions/A' } }, definitions: { A: {} } } as const);
+        expect(definitions.$defs.A[0].refName).toBe(undefined);
+        expect(true satisfies AssertTypeEquality<(typeof definitions.$defs.A)[0]['refName'], undefined>).toBe(true);
+      });
+
+      it('Gets the name of a fragment needing JSON pointer escapes', () => {
+        const escaped = new JSONSchemaCollectionFragmentFacet(edgeSchema).$defs.Escaped[0];
+        const [slash, tilde] = [escaped.properties.slash[0], escaped.properties.tilde[0]];
+        expect([slash.refName, tilde.refName]).toEqual(['a/b', 'a~b']);
+        expect(true satisfies AssertTypeEquality<typeof slash.refName, 'a/b'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof tilde.refName, 'a~b'>).toBe(true);
+        // An unescaped `/` separates pointer segments: it never names `a/b`
+        const unescaped = new JSONSchemaCollectionFragmentFacet({ $defs: { 'a/b': {}, Ref: { $ref: '#/$defs/a/b' } } } as const);
+        expect(unescaped.$defs.Ref[0].refName).toBe(undefined);
+        expect(true satisfies AssertTypeEquality<(typeof unescaped.$defs.Ref)[0]['refName'], undefined>).toBe(true);
+      });
+
+      it('Unescapes JSON pointer segments, `~1` before `~0`', () => {
+        // `~01` is an escaped `~` followed by `1`, so it must unescape to `~1`, never to `/`; percent-encoding is left as is
+        expect([unescapeJSONSchemaPointerSegment('a~1b~0c'), unescapeJSONSchemaPointerSegment('~01'), unescapeJSONSchemaPointerSegment('a%20b')]).toEqual([
+          'a/b~c',
+          '~1',
+          'a%20b',
+        ]);
       });
 
       it('Resolves the facets of the referenced fragment, as held by the collection', () => {

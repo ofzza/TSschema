@@ -291,7 +291,7 @@ describe('Code generation: Schemas from JSON files', () => {
   // `satisfies`, or by generating TypeScript from a JSON file. Only the pure generateFiles is shown, over the shared schema above, so no file
   // is read or written; the `tsschema` command itself is covered by src/codegen/cli.test.ts.
   describe('Schemas declared as const', () => {
-    // Checking a schema declared in TypeScript against the exported TSSchemaJSONCollection type.
+    // Checking a schema declared in TypeScript against the exported TSSchemaJSONCollection type, and reading one of an earlier draft the same way.
     it('Checks a schema declared as const, without losing its literal types', () => {
       // Apply `satisfies` to the declared constant rather than to the literal, so keywords these types do not know are not rejected as excess properties
       const people = { $defs: { Person: { type: 'object', properties: { name: { type: 'string' } } } } } as const;
@@ -303,6 +303,20 @@ describe('Code generation: Schemas from JSON files', () => {
       const invalid = { $defs: { Person: { type: 'text' } } } as const;
       // @ts-expect-error This will fail at compile time: 'text' is not a JSON schema type
       const _checkedInvalid = invalid satisfies TSSchemaJSONCollection;
+    });
+
+    it('Checks and reads a schema of an earlier draft the same way', () => {
+      // Drafts 4 to 2020-12 are read as one superset: a draft-07 collection of `definitions`, with draft 4's boolean `exclusiveMinimum`
+      const legacy = {
+        definitions: { Reading: { type: 'object', properties: { value: { type: 'number', minimum: 0, exclusiveMinimum: true } }, required: ['value'] } },
+      } as const;
+      const checkedLegacy = legacy satisfies TSSchemaJSONCollection;
+      const reading = reflect(checkedLegacy).getDefinition('Reading');
+      const readingValue = reading.typeDescriptor.properties.value.type.constraints;
+      // Breakpoint: inspect `readingValue`, the draft 4 bound read as the draft 6+ number
+      expect([readingValue.minimum, readingValue.exclusiveMinimum]).toEqual([undefined, 0]);
+      expect(true satisfies AssertTypeEquality<[typeof readingValue.minimum, typeof readingValue.exclusiveMinimum], [undefined, 0]>).toBe(true);
+      expect(true satisfies AssertTypeEquality<typeof reading.Type, { value: number }>).toBe(true);
     });
   });
 

@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `const` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 
 /**
@@ -12,7 +12,7 @@ export type JSONSchemaConstFragment = JSONSchemaNotCollectionFragment & { const:
 /**
  * Determines if a JSON schema fragment is a const definition (i.e., contains a `const` property).
  */
-export type JSONSchemaFragmentIsConst<T extends JSONSchema7> = T extends JSONSchemaConstFragment ? true : false;
+export type JSONSchemaFragmentIsConst<T extends JSONSchema> = T extends JSONSchemaConstFragment ? true : false;
 /**
  * Infers a value type from a JSON schema const definition
  */

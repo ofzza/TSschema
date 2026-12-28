@@ -22,6 +22,7 @@ import {
 } from './TypeDescriptor.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from '../schema/JSONSchema/index.js';
 
+import { default as draft4JsonSchema } from '../../res/sidecar/draft4.json';
 import { default as enumJsonSchema } from '../../res/sidecar/enum.json';
 import { default as jsonSchema } from '../../res/sidecar/schema.json';
 
@@ -521,6 +522,24 @@ describe('Reflection', () => {
         expect(true satisfies AssertTypeEquality<typeof boolean.constraints, { readonly format: undefined }>).toBe(true);
       });
 
+      it('Describes the draft 4 boolean exclusive bounds as the draft 6+ numbers', () => {
+        // res/draft4.json: the primitive type facet normalizes them (see PLAN.md › Segment 8 › Q4), and descriptors read their constraints from it
+        const measure = getTSSchemaTypeDescriptor(parseJSONSchemaCollection(draft4JsonSchema).$defs.Measure);
+        const exclusive = measure.properties.exclusive.type.constraints;
+        expect([exclusive.minimum, exclusive.exclusiveMinimum, exclusive.maximum, exclusive.exclusiveMaximum]).toEqual([undefined, 0, undefined, 100]);
+        expect(
+          true satisfies AssertTypeEquality<
+            [typeof exclusive.minimum, typeof exclusive.exclusiveMinimum, typeof exclusive.maximum, typeof exclusive.exclusiveMaximum],
+            [undefined, 0, undefined, 100]
+          >,
+        ).toBe(true);
+        const inclusive = measure.properties.inclusive.type.constraints;
+        expect([inclusive.minimum, inclusive.exclusiveMinimum]).toEqual([0, undefined]);
+        expect(true satisfies AssertTypeEquality<[typeof inclusive.minimum, typeof inclusive.exclusiveMinimum], [0, undefined]>).toBe(true);
+        const unit = measure.properties.unit.type;
+        expect([unit.kind, unit.target.kind]).toEqual(['reference', 'enum']);
+      });
+
       it('Describes the format of a value of any type', () => {
         // JSON Schema predefines string formats only, but allows custom formats of any type, so `format` is a constraint of every kind of value holding
         // constraints (see AGENTS.md › Constraints live on the descriptor of the kind of values they apply to)
@@ -588,8 +607,8 @@ describe('Reflection', () => {
       });
 
       it('Leaves out a validation keyword of another value type', () => {
-        // The type layer's `JSONSchema7` would reject these, so the fragment is cast, and the inferred types are the unspecified fragment's
-        const descriptor = getTSSchemaTypeDescriptor(parseJSONSchema({ type: 'number', minimum: '1', exclusiveMinimum: true } as any));
+        // The type layer's `JSONSchema` would reject these, so the fragment is cast, and the inferred types are the unspecified fragment's
+        const descriptor = getTSSchemaTypeDescriptor(parseJSONSchema({ type: 'number', minimum: '1', exclusiveMinimum: '1' } as any));
         expect(descriptor).toEqual({ kind: 'primitive', type: 'number', constraints: {}, nullable: false });
       });
 

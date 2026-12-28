@@ -9,12 +9,14 @@
 import type {
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
+  JSONSchemaDefinitions,
   JSONSchemaFragmentPropertyName,
   JSONSchemaFragmentType,
   JSONSchemaFragmentTypeBranch,
   JSONSchemaModelFragment,
   JSONSchemaNotCollectionFragment,
   JSONSchemaObjectTypeFragment,
+  JSONSchemaReferenceDefinitionName,
 } from './JSONSchema/index.js';
 import type { JSONSchemaCollectionWrapper, TSSchemaDefinitionName, UnwrapJSONSchemaCollectionWrapper } from './TSSchemaCollection.js';
 import type { JSONSchemaFragmentWrapper, TSSchemaFragmentPropertyName } from './TSSchemaFragment.js';
@@ -49,7 +51,7 @@ type _TSCollectionPropertyName<T extends JSONSchemaCollection | JSONSchemaCollec
     ? // Distribute over a union of names, and narrow each against the unwrapped collection
       TName extends JSONSchemaDefinitionName<C>
       ? // Distribute over the branches of a type array, and narrow each to a model
-        JSONSchemaFragmentTypeBranch<C['$defs'][TName]> extends infer M
+        JSONSchemaFragmentTypeBranch<JSONSchemaDefinitions<C>[TName]> extends infer M
         ? M extends JSONSchemaModelFragment
           ? JSONSchemaFragmentPropertyName<M>
           : never
@@ -126,7 +128,7 @@ type _TSSchemaCollectionModelProperty<TCollection extends JSONSchemaCollection, 
   // Distribute over a union of model names, and narrow each against the collection
   TModelName extends JSONSchemaDefinitionName<TCollection>
     ? // Distribute over the branches of a type array, and narrow each to a model
-      JSONSchemaFragmentTypeBranch<TCollection['$defs'][TModelName]> extends infer M
+      JSONSchemaFragmentTypeBranch<JSONSchemaDefinitions<TCollection>[TModelName]> extends infer M
       ? M extends JSONSchemaModelFragment
         ? _TSSchemaProperty<M, TCollection, TModelName, [TKey] extends [never] ? JSONSchemaFragmentPropertyName<M> : TKey>
         : never
@@ -177,7 +179,7 @@ type _TSSchemaPathProperty<TFragment, TCollection extends JSONSchemaCollection, 
     : never;
 /**
  * Wraps each property addressed by a path within a `$ref` fragment, resolving the reference against the collection. A reference which can not be resolved
- * (no collection is known, the reference is not `#/$defs/<name>`, or the collection has no such fragment) addresses a property of unknown type.
+ * (no collection is known, the reference is not `#/$defs/<name>` / `#/definitions/<name>`, or the collection has no such fragment) addresses a property of unknown type.
  */
 type _TSSchemaPathPropertyOfReference<TFragment, TCollection extends JSONSchemaCollection, TPath extends string> =
   // Reference: resolve against the collection
@@ -186,12 +188,14 @@ type _TSSchemaPathPropertyOfReference<TFragment, TCollection extends JSONSchemaC
       JSONSchemaCollection extends TCollection
       ? _TSSchemaPathPropertyOfUnknown<TCollection, TPath>
       : // Reference to a fragment of the collection: path into the referenced fragment, as named by the reference
-        P extends `#/$defs/${infer N}`
-        ? N extends JSONSchemaDefinitionName<TCollection>
-          ? _TSSchemaPathProperty<TCollection['$defs'][N], TCollection, N, TPath>
-          : _TSSchemaPathPropertyOfUnknown<TCollection, TPath>
-        : // Any other reference: can not be resolved
-          _TSSchemaPathPropertyOfUnknown<TCollection, TPath>
+        JSONSchemaReferenceDefinitionName<P, TCollection> extends infer N
+        ? [N] extends [never]
+          ? // Any other reference: can not be resolved
+            _TSSchemaPathPropertyOfUnknown<TCollection, TPath>
+          : N extends keyof JSONSchemaDefinitions<TCollection>
+            ? _TSSchemaPathProperty<JSONSchemaDefinitions<TCollection>[N], TCollection, N, TPath>
+            : _TSSchemaPathPropertyOfUnknown<TCollection, TPath>
+        : never
     : never;
 /**
  * Wraps each property addressed by a path within any of the members of an `anyOf`, `oneOf` or `allOf` fragment.

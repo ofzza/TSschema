@@ -8,6 +8,7 @@
 import type {
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
+  JSONSchemaDefinitions,
   JSONSchemaFragmentPropertyName,
   JSONSchemaFragmentType,
   JSONSchemaFragmentTypeBranch,
@@ -63,7 +64,7 @@ export type TSSchemaFragment<
 type _TSSchemaCollectionFragment<TCollection extends JSONSchemaCollection, TName> =
   // Distribute over a union of names, and narrow each against the collection
   TName extends JSONSchemaDefinitionName<TCollection>
-    ? TCollection['$defs'][TName] extends infer F extends JSONSchemaNotCollectionFragment
+    ? JSONSchemaDefinitions<TCollection>[TName] extends infer F extends JSONSchemaNotCollectionFragment
       ? JSONSchemaFragmentWrapper<F, TCollection, TName>
       : never
     : never;

@@ -4,14 +4,23 @@ import type {
   JSONSchemaFragmentIsReference,
   JSONSchemaFragmentType,
   JSONSchemaModelFragmentType,
+  JSONSchemaReferenceDefinitionName,
   JSONSchemaReferenceFragment,
   JSONSchemaReferenceFragmentType,
+  JSONSchemaUnescapedPointerSegment,
 } from './index.js';
 
 import type { default as jsonSchema } from '../../../res/sidecar/schema.json';
 type JSONSchemaFixtureCollection = typeof jsonSchema;
 //   ^?
 type AssessmentModel = JSONSchemaFixtureCollection['$defs']['Assessment'];
+
+import type { default as draft7Schema } from '../../../res/sidecar/draft7.json';
+type JSONSchemaDraft7Collection = typeof draft7Schema;
+//   ^?
+import type { default as edgeSchema } from '../../../res/sidecar/edge.json';
+type JSONSchemaEdgeCollection = typeof edgeSchema;
+//   ^?
 
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
@@ -40,9 +49,11 @@ describe('JSONSchema', () => {
   describe('JSONSchema fragments', () => {
     // Each file in this directory holds the tests of one fragment kind under this describe.
     describe('$Ref fragment', () => {
-      // JSONSchemaReferenceFragment / JSONSchemaFragmentIsReference and the value type JSONSchemaReferenceFragmentType, resolving `#/$defs/<name>` against a
-      // collection. Tested at type level only, against the res/schema.json fixture (whose models reference each other and enums) and a small inline recursive
-      // collection, by AssertTypeEquality and AssertTypeAssignable.
+      // JSONSchemaReferenceFragment / JSONSchemaFragmentIsReference, the value type JSONSchemaReferenceFragmentType, resolving `#/$defs/<name>` (or
+      // `#/definitions/<name>`) against a collection, and the JSONSchemaReferenceDefinitionName / JSONSchemaUnescapedPointerSegment utilities it resolves
+      // with. Tested at type level only, against the res/schema.json fixture (whose models reference each other and enums), res/draft7.json (a collection
+      // of `definitions`), res/edge.json (definition names needing JSON pointer escapes) and a small inline recursive collection, by AssertTypeEquality and
+      // AssertTypeAssignable.
       it('Detects a reference', () => {
         const _refTypeFragment = { $ref: '#/$defs/Assessment' } as const;
         //    ^?
@@ -89,6 +100,45 @@ describe('JSONSchema', () => {
           true satisfies AssertTypeEquality<JSONSchemaReferenceFragmentType<{ $ref: '#/definitions/Address' }, JSONSchemaFixtureCollection>, unknown>,
         ).toBe(true);
         expect(true satisfies AssertTypeEquality<JSONSchemaReferenceFragmentType<{ $ref: '#/$defs/Address' }>, unknown>).toBe(true);
+      });
+
+      it('Resolves a reference into a draft 4 to 7 collection, of `definitions`', () => {
+        type Person = JSONSchemaReferenceFragmentType<{ $ref: '#/definitions/Person' }, JSONSchemaDraft7Collection>;
+        expect(true satisfies AssertTypeEquality<Person['name'], string>).toBe(true);
+        expect(true satisfies AssertTypeEquality<Person['role'], 'admin' | 'user'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<NonNullable<Person['mentor']>['name'], string>).toBe(true);
+      });
+
+      it('Infers unknown from a reference naming the keyword the collection does not read', () => {
+        // See PLAN.md › Segment 8 › Q1: a `#/$defs/` reference into a collection of `definitions` (and vice versa) points to nothing
+        type Person = JSONSchemaReferenceFragmentType<{ $ref: '#/definitions/Person' }, JSONSchemaDraft7Collection>;
+        expect(true satisfies AssertTypeEquality<Person['stale'], unknown>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceFragmentType<{ $ref: '#/$defs/Role' }, JSONSchemaDraft7Collection>, unknown>).toBe(true);
+      });
+
+      it('Resolves a reference whose definition name needs JSON pointer escapes', () => {
+        type Escaped = JSONSchemaReferenceFragmentType<{ $ref: '#/$defs/Escaped' }, JSONSchemaEdgeCollection>;
+        expect(true satisfies AssertTypeEquality<Escaped, { slash: string; tilde: number }>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/$defs/a~1b', JSONSchemaEdgeCollection>, 'a/b'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/$defs/a~0b', JSONSchemaEdgeCollection>, 'a~b'>).toBe(true);
+        // An unescaped `/` separates pointer segments: it never names `a/b`
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/$defs/a/b', JSONSchemaEdgeCollection>, never>).toBe(true);
+      });
+
+      it('Unescapes JSON pointer segments, `~1` before `~0`', () => {
+        // `~01` is an escaped `~` followed by `1`, so it must unescape to `~1`, never to `/`
+        expect(true satisfies AssertTypeEquality<JSONSchemaUnescapedPointerSegment<'a~1b~0c'>, 'a/b~c'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaUnescapedPointerSegment<'~01'>, '~1'>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaUnescapedPointerSegment<'a%20b'>, 'a%20b'>).toBe(true);
+      });
+
+      it('Gets no definition name from a pointer deeper than a definition', () => {
+        expect(
+          true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/$defs/Assessment/properties/id', JSONSchemaFixtureCollection>, never>,
+        ).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaReferenceDefinitionName<'#/$defs/Assessment', JSONSchemaFixtureCollection>, 'Assessment'>).toBe(
+          true,
+        );
       });
 
       it('Infers unknown from a non-reference', () => {

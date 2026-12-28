@@ -17,6 +17,13 @@ import type { Schema as EdgeTypes } from '../../res/types/edge.schema.js';
 import type { Models as EdgeSidecarModels, Plain as EdgeSidecarPlain } from '../../res/sidecar/edge.models.js';
 import type { Models as EdgeModuleModels } from '../../res/module/edge.schema.js';
 import type { Models as EdgeTypesModels } from '../../res/types/edge.schema.js';
+import type { Models as Draft7SidecarModels } from '../../res/sidecar/draft7.models.js';
+import type { Models as Draft7ModuleModels } from '../../res/module/draft7.schema.js';
+import type { Models as Draft7TypesModels } from '../../res/types/draft7.schema.js';
+import { Role as Draft7Role } from '../../res/module/draft7.schema.js';
+import type { Models as Draft4ModuleModels } from '../../res/module/draft4.schema.js';
+import type { Models as Draft4TypesModels } from '../../res/types/draft4.schema.js';
+import type { Models as Draft4SidecarModels } from '../../res/sidecar/draft4.models.js';
 import type { Models as EnumSidecarModels } from '../../res/sidecar/enum.models.js';
 import type * as EnumSidecarModelsModule from '../../res/sidecar/enum.models.js';
 import { NamedEnum as SidecarNamedEnum } from '../../res/sidecar/enum.models.js';
@@ -112,6 +119,18 @@ describe('codegen', () => {
       expect(models.content).toContain('import type { TSSchemaType } from "@ofzza/tsschema";');
       expect(models.content).toContain('export type Model = TSSchemaType<Schema>;');
       expect(models.content).not.toContain('Models');
+    });
+
+    it('Generates model types of a draft 4 to 7 collection from its `definitions`', () => {
+      // See PLAN.md › Segment 8 › Q7: `Models` indexes the keyword the collection keeps its definitions in, `$defs` winning over `definitions`
+      const [, models] = generateFiles('a.json', { definitions: { A: {} } }, { models: true });
+      expect(models.content).toContain("export type Models = { [K in keyof Schema['definitions'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };");
+      expect(models.content).toContain('export type A = Models["A"];');
+      const [, both] = generateFiles('a.json', { $defs: { A: {} }, definitions: { B: {} } }, { models: true });
+      expect(both.content).toContain("keyof Schema['$defs']");
+      expect(both.content).not.toContain('export type B');
+      const [module] = generateFiles('a.json', { definitions: {} }, { mode: 'module' });
+      expect(module.content).toContain('export default schema satisfies TSSchemaJSONCollection;');
     });
 
     it('Refuses to generate a sidecar declaration file for a schema which is not an object, or into an output directory', () => {
@@ -311,9 +330,10 @@ describe('codegen', () => {
   });
 
   describe('Generated fixtures', () => {
-    // Over the committed res/ fixtures as imported in each mode: schema.json as the realistic case, edge.json for non-identifier, reserved and
-    // colliding names, and enum.json for the generated enums (TS enums in the sidecar and module fixtures, as const objects in the types
-    // fixtures), whose values are checked at runtime and whose types against the inferred model types.
+    // Over the committed res/ fixtures as imported in each mode: schema.json as the realistic case, edge.json for non-identifier, reserved,
+    // colliding and escaped names, enum.json for the generated enums (TS enums in the sidecar and module fixtures, as const objects in the types
+    // fixtures), whose values are checked at runtime and whose types against the inferred model types, and draft7.json / draft4.json for
+    // collections of `definitions` (with draft 4's boolean exclusive bounds).
     it('Types the schema identically in every output mode', () => {
       // A sidecar-typed JSON import is a module namespace, whose top-level members are not `readonly`, so it is compared through
       // _ReadOnlyTopLevel. See AGENTS.md › The type of a sidecar-typed JSON import is a module namespace.
@@ -328,6 +348,22 @@ describe('codegen', () => {
       expect(true satisfies AssertTypeEquality<SchemaTypesModels, SchemaModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<EdgeSidecarModels, EdgeModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<EdgeTypesModels, EdgeModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Draft7SidecarModels, Draft7ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Draft7TypesModels, Draft7ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Draft4SidecarModels, Draft4ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Draft4TypesModels, Draft4ModuleModels>).toBe(true);
+    });
+
+    it('Infers model types of collections of `definitions`, and through escaped references', () => {
+      // res/draft7.json references its definitions as `#/definitions/<name>`, and `stale` as `#/$defs/Role`, which it can not resolve; res/edge.json's Escaped
+      // references `a/b` and `a~b` as `#/$defs/a~1b` and `#/$defs/a~0b`
+      type Person = Draft7ModuleModels['Person'];
+      expect(true satisfies AssertTypeEquality<Person['role'], 'admin' | 'user'>).toBe(true);
+      expect(true satisfies AssertTypeEquality<NonNullable<Person['mentor']>['name'], string>).toBe(true);
+      expect(true satisfies AssertTypeEquality<Person['stale'], unknown>).toBe(true);
+      expect(Draft7Role.admin).toBe('admin');
+      expect(true satisfies AssertTypeEquality<Draft4ModuleModels['Measure'], { exclusive: number; inclusive: number; unit: 'cm' | 'm' }>).toBe(true);
+      expect(true satisfies AssertTypeEquality<EdgeModuleModels['Escaped'], { slash: string; tilde: number }>).toBe(true);
     });
 
     it('Generates enums usable at runtime, re-exported from the module, types and model types files', () => {

@@ -200,7 +200,7 @@ new `jsonschema` showcase adapter to draw the documentation's schemas.
 - `npm audit`: 16 findings (8 moderate, 8 high) in devDependencies only (picomatch, through vite, vitest and npm-run-all2), none in production;
   there before this update, not addressed here.
 
-## Segment 8: JSON schema versions, Tier 1
+## Segment 8: JSON schema versions, Tier 1 (done)
 
 Goal: read schemas of drafts 4, 6, 7, 2019-09 and 2020-12 alike, in every layer (type inference, reflection, code generation), from `SPEC.md` §
 4 › Support for different JSON schema versions. Approach: a lenient superset, with no version detection: every draft difference Tier 1 covers can be
@@ -249,6 +249,24 @@ told apart from the schema's structure, so `$schema` is not read. Tier 1 covers 
    keywords → `$defs`; Roadmap), `CONTRIBUTE.md` glossary (Collection, Definition, Root fragment), `AGENTS.md` (Layout file names, gotchas naming
    `$defs` / `#/$defs/` / `JSONSchema7`), showcases, `SPEC.md` § 4.
 8. Check: `npm run ci` green; README samples which are not showcases checked by hand if touched.
+
+### Implementation notes (2026-12-28)
+
+- Steps 1-8 done as planned; `npm run ci` green (852 tests, up from 810), every built `dist/` module imports first in turn, published declarations
+  still import only `json-schema`.
+- Step 1: the probes held. A draft 4 boolean bound and a `definitions`-only collection were rejected before; a conditional `JSONSchemaDefinitions<T>`
+  indexes and forwards fine in generic code (`keyof` of it as the constraint), and `~1`-before-`~0` unescaping works as a template literal type.
+- Step 2: the widening is applied by identity of the Draft 7 schema type inside `_DeepOptionallyReadOnly`, so only schema objects get it, never a
+  property named `exclusiveMinimum`.
+- New internal (not public) utilities: `JSONSchemaDefinitions`, `JSONSchemaDefinitionsKeyword`, `JSONSchemaReferenceDefinitionName`,
+  `JSONSchemaUnescapedPointerSegment` (type layer), `getJSONSchemaDefinitionsKeyword`, `unescapeJSONSchemaPointerSegment` and the collection facet's
+  `keyword` (runtime). The facet's `$defs` record keeps its name, holding the definitions of whichever keyword was read. No barrel export changed.
+- `JSONSchemaFragmentIsCollection` is now `T extends JSONSchemaCollection`. The root fragment leaves out both keywords, as a `definitions` next to
+  `$defs` would otherwise make it a collection.
+- `res/draft7.json`'s Person has a `description`, to test that annotations are read from `definitions`. Two older tests used the draft 4 boolean as
+  their example of an invalid value; they use strings now. A stale file name in the runtime internal showcase's purpose comment was fixed.
+- README: a note on the supported drafts under `# Usage`, a draft-07 showcase under "Schemas declared as const" (mirrored in
+  `src/_showcase.test.ts`), and the Roadmap item marked partly available.
 
 ## Future segments (not planned yet)
 

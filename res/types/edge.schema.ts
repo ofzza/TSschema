@@ -51,8 +51,30 @@ export type Schema = {
     readonly Models: {
       readonly type: "boolean";
     };
+    readonly "a/b": {
+      readonly type: "string";
+    };
+    readonly "a~b": {
+      readonly type: "number";
+    };
+    readonly Escaped: {
+      readonly type: "object";
+      readonly properties: {
+        readonly slash: {
+          readonly $ref: "#/$defs/a~1b";
+        };
+        readonly tilde: {
+          readonly $ref: "#/$defs/a~0b";
+        };
+      };
+      readonly required: readonly [
+        "slash",
+        "tilde",
+      ];
+    };
   };
 };
 
 export type Models = { [K in keyof Schema['$defs'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };
 export type Plain = Models["Plain"];
+export type Escaped = Models["Escaped"];

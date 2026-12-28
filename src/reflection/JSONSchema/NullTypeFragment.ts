@@ -2,7 +2,7 @@
  * Facets of JSON schema `type: "null"` fragments.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaNullTypeFragment } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaNullTypeFragment } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 
 /**
@@ -19,7 +19,7 @@ export class JSONSchemaNullTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a null type definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaNullTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaNullTypeFragment {
     return fragment?.type === 'null';
   }
 

@@ -67,7 +67,7 @@ describe('Reflection', () => {
       });
 
       it('Leaves out an annotation of another value type', () => {
-        // Cast, as the `JSONSchema7` type would reject these values
+        // Cast, as the `JSONSchema` type would reject these values
         const annotations = getTSSchemaAnnotations({ title: 1, deprecated: 'yes', examples: 'a' } as any);
         expect([annotations.title, annotations.deprecated, annotations.examples]).toEqual([undefined, undefined, undefined]);
       });

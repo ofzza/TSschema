@@ -8,9 +8,10 @@
  */
 
 import type {
-  JSONSchema7,
+  JSONSchema,
   JSONSchemaCollection,
-  JSONSchemaDefinitionName,
+  JSONSchemaDefinitions,
+  JSONSchemaReferenceDefinitionName,
   JSONSchemaFragmentTypeBranch,
   JSONSchemaModelFragment,
   JSONSchemaNotCollectionFragment,
@@ -52,7 +53,7 @@ export const JSONSchemaUnknownShapeFragment: JSONSchemaUnknownShapeFragment = Ob
  * @returns `true` if the fragment is marked as being of unknown shape
  */
 export function isJSONSchemaUnknownShapeFragment(fragment: unknown): fragment is JSONSchemaUnknownShapeFragment {
-  return isJSONSchemaObject(fragment) && (fragment as JSONSchema7).$comment === JSONSchemaUnknownShapeComment;
+  return isJSONSchemaObject(fragment) && (fragment as JSONSchema).$comment === JSONSchemaUnknownShapeComment;
 }
 
 // #endregion
@@ -236,22 +237,25 @@ type _JSONSchemaPropertyShapeOfBranch<TFragment, TSchema extends JSONSchemaColle
       : never);
 /**
  * Infers the shapes of the fragment a `$ref` points to. A reference which can not be resolved (no collection is known, the reference is not
- * `#/$defs/<name>`, or the collection has no such fragment) is of unknown shape, and a fragment already visited contributes nothing more.
+ * `#/$defs/<name>` / `#/definitions/<name>`, or the collection has no such fragment) is of unknown shape, and a fragment already visited contributes
+ * nothing more.
  */
 type _JSONSchemaPropertyShapeOfReference<TRef extends string, TSchema extends JSONSchemaCollection, TVisited> =
   // No collection is known: can not be resolved
   JSONSchemaCollection extends TSchema
     ? _JSONSchemaUnknownShape
     : // Reference to a fragment of the collection
-      TRef extends `#/$defs/${infer N}`
-      ? N extends JSONSchemaDefinitionName<TSchema>
-        ? // Already visited
-          N extends TVisited
-          ? never
-          : _JSONSchemaPropertyShape<TSchema['$defs'][N], TSchema, TVisited | N>
-        : _JSONSchemaUnknownShape
-      : // Any other reference: can not be resolved
-        _JSONSchemaUnknownShape;
+      JSONSchemaReferenceDefinitionName<TRef, TSchema> extends infer N
+      ? // Any other reference: can not be resolved
+        [N] extends [never]
+        ? _JSONSchemaUnknownShape
+        : N extends keyof JSONSchemaDefinitions<TSchema>
+          ? // Already visited
+            N extends TVisited
+            ? never
+            : _JSONSchemaPropertyShape<JSONSchemaDefinitions<TSchema>[N], TSchema, TVisited | N>
+          : _JSONSchemaUnknownShape
+      : never;
 
 /**
  * Infers the names of all properties defined by the models reachable in one step from a JSON schema fragment. The type-level mirror of

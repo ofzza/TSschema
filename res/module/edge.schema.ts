@@ -50,6 +50,27 @@ const schema = {
     },
     "Models": {
       "type": "boolean"
+    },
+    "a/b": {
+      "type": "string"
+    },
+    "a~b": {
+      "type": "number"
+    },
+    "Escaped": {
+      "type": "object",
+      "properties": {
+        "slash": {
+          "$ref": "#/$defs/a~1b"
+        },
+        "tilde": {
+          "$ref": "#/$defs/a~0b"
+        }
+      },
+      "required": [
+        "slash",
+        "tilde"
+      ]
     }
   }
 } as const;
@@ -59,3 +80,4 @@ export type Schema = typeof schema;
 
 export type Models = { [K in keyof Schema['$defs'] & string]: TSSchemaType<TSSchemaFragment<Schema, K>> };
 export type Plain = Models["Plain"];
+export type Escaped = Models["Escaped"];

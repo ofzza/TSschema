@@ -1,5 +1,5 @@
 /**
- * Runtime counterparts of the JSON Schema Draft 7 type utilities: the primitive type names, telling schema objects apart from boolean schemas, naming
+ * Runtime counterparts of the `JSONSchema` type utilities: the primitive type names, telling schema objects apart from boolean schemas, naming
  * `const` / `enum` values, and reading any keyword's value (validation keywords, annotations, vendor keywords) by its value type.
  */
 
@@ -61,7 +61,7 @@ export type JSONSchemaKeywordValueType = 'number' | 'string' | 'boolean' | 'arra
 
 /**
  * Gets the value of a keyword of a JSON schema fragment, if the fragment is a schema object and the value is of the given JSON value type, or `undefined`
- * otherwise. Reads keywords the `JSONSchema7` type does not declare (e.g. `deprecated`, `x-decorators`) as well. The runtime counterpart of
+ * otherwise. Reads keywords the `JSONSchema` type does not declare (e.g. `deprecated`, `x-decorators`) as well. The runtime counterpart of
  * `JSONSchemaKeyword`.
  * @param fragment JSON fragment to read the keyword of
  * @param keyword Name of the keyword

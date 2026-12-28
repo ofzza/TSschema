@@ -75,9 +75,36 @@ describe('Reflection', () => {
       });
 
       it('Parses a validation keyword of another value type as undefined', () => {
-        // E.g. the draft 4 boolean `exclusiveMinimum`, which JSON Schema 2020-12 replaced by a number
-        const facet = new JSONSchemaPrimitiveTypeFragmentFacet({ type: 'number', exclusiveMinimum: true, minimum: '1' } as any);
-        expect([facet.exclusiveMinimum, facet.minimum]).toEqual([undefined, undefined]);
+        const facet = new JSONSchemaPrimitiveTypeFragmentFacet({ type: 'number', exclusiveMinimum: '1', minimum: '1', maxLength: '3' } as any);
+        expect([facet.exclusiveMinimum, facet.minimum, facet.maxLength]).toEqual([undefined, undefined, undefined]);
+      });
+
+      it('Normalizes the draft 4 boolean exclusive bounds to the draft 6+ numbers', () => {
+        // See PLAN.md › Segment 8 › Q4: `true` moves the inclusive bound to the exclusive one, `false` is no exclusive bound
+        const exclusive = new JSONSchemaPrimitiveTypeFragmentFacet({
+          type: 'number',
+          minimum: 1,
+          exclusiveMinimum: true,
+          maximum: 9,
+          exclusiveMaximum: true,
+        } as const);
+        expect([exclusive.minimum, exclusive.exclusiveMinimum, exclusive.maximum, exclusive.exclusiveMaximum]).toEqual([undefined, 1, undefined, 9]);
+        expect(true satisfies AssertTypeEquality<typeof exclusive.minimum, undefined>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof exclusive.exclusiveMinimum, 1>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof exclusive.maximum, undefined>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof exclusive.exclusiveMaximum, 9>).toBe(true);
+        const inclusive = new JSONSchemaPrimitiveTypeFragmentFacet({ type: 'integer', minimum: 1, exclusiveMinimum: false } as const);
+        expect([inclusive.minimum, inclusive.exclusiveMinimum]).toEqual([1, undefined]);
+        expect(true satisfies AssertTypeEquality<typeof inclusive.minimum, 1>).toBe(true);
+        expect(true satisfies AssertTypeEquality<typeof inclusive.exclusiveMinimum, undefined>).toBe(true);
+        // `true` with no bound to make exclusive is no bound at all
+        const unbounded = new JSONSchemaPrimitiveTypeFragmentFacet({ type: 'number', exclusiveMaximum: true } as const);
+        expect([unbounded.maximum, unbounded.exclusiveMaximum]).toEqual([undefined, undefined]);
+        expect(true satisfies AssertTypeEquality<typeof unbounded.exclusiveMaximum, undefined>).toBe(true);
+        // The draft 6+ number is kept as is, next to an inclusive bound
+        const draft6 = new JSONSchemaPrimitiveTypeFragmentFacet({ type: 'number', minimum: 1, exclusiveMaximum: 9 } as const);
+        expect([draft6.minimum, draft6.exclusiveMaximum]).toEqual([1, 9]);
+        expect(true satisfies AssertTypeEquality<typeof draft6.exclusiveMaximum, 9>).toBe(true);
       });
 
       it('Keeps the validation keywords in the branch of a nullable primitive type', () => {

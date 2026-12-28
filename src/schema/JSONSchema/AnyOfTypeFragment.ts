@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `anyOf` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 import type { JSONSchemaFragmentType } from './Fragment.js';
 
@@ -15,7 +15,7 @@ export type JSONSchemaAnyOfTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is an any-of-types definition (i.e., contains an `anyOf` property).
  */
-export type JSONSchemaFragmentIsAnyOfType<T extends JSONSchema7> = T extends JSONSchemaAnyOfTypeFragment ? true : false;
+export type JSONSchemaFragmentIsAnyOfType<T extends JSONSchema> = T extends JSONSchemaAnyOfTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema any-of-types definition, as the union of all the listed fragments' types. An empty `anyOf` can never be
  * satisfied and infers `never`.

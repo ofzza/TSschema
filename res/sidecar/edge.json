@@ -19,6 +19,16 @@
     "kebab-name": { "enum": ["a", "b"] },
     "string": { "type": "string" },
     "Schema": { "const": "colliding" },
-    "Models": { "type": "boolean" }
+    "Models": { "type": "boolean" },
+    "a/b": { "type": "string" },
+    "a~b": { "type": "number" },
+    "Escaped": {
+      "type": "object",
+      "properties": {
+        "slash": { "$ref": "#/$defs/a~1b" },
+        "tilde": { "$ref": "#/$defs/a~0b" }
+      },
+      "required": ["slash", "tilde"]
+    }
   }
 }

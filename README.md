@@ -44,12 +44,24 @@ $ npm install @ofzza/tsschema --save
 A few terms used below:
 
 - A **fragment** is any part of a schema that is a schema itself: the schema, a definition, a property, an `anyOf` member, an array's `items`, ...
-- A **collection** is a schema defining named fragments, its **definitions** (models, enums, ...), in `$defs`. Definitions reference one another as
-  `{ $ref: '#/$defs/<name>' }`.
+- A **collection** is a schema defining named fragments, its **definitions** (models, enums, ...), in `$defs` (or, in drafts 4 to 7, `definitions`).
+  Definitions reference one another as `{ $ref: '#/$defs/<name>' }` (or `{ $ref: '#/definitions/<name>' }`).
 - A **model** is an object fragment with `properties`.
 - A **path** is a dot-separated list of property names, addressing a property of a nested model (e.g. `'mentor.age'`).
 - A **constraint** is a validation keyword limiting the values of a type (`minimum`, `maxLength`, `format`, `maxItems`, ...), and an **annotation** a
   keyword describing a fragment (`title`, `description`, `default`, ...) or one of its **decorators**, listed by the `x-decorators` vendor keyword.
+
+Schemas of JSON Schema drafts 4, 6, 7, 2019-09 and 2020-12 are all read alike, as one lenient superset of them, never by their `$schema`:
+
+- a collection's definitions are read from `$defs`, or from `definitions` if it has no `$defs` (a `definitions` next to `$defs` is ignored, and so is
+  any `#/definitions/<name>` reference into it, as is a `#/$defs/<name>` reference into a collection of `definitions`),
+- a `$ref` names a definition by a single JSON pointer segment, unescaped (`#/$defs/a~1b` names `a/b`, `#/$defs/a~0b` names `a~b`), but not
+  percent-decoded, and never points deeper than a definition,
+- draft 4's boolean `exclusiveMinimum` / `exclusiveMaximum` are read as the draft 6+ numbers (see [Constraints and annotations](#constraints-and-annotations)),
+- keywords next to a `$ref` apply in every draft, as in drafts 2019-09 and later (drafts 4 to 7 say to ignore them).
+
+Tuples (an `items` array, `prefixItems`), `dependencies` / `dependentRequired` / `dependentSchemas`, `$id` based and dynamic references (`$anchor`,
+`$dynamicRef`, `$recursiveRef`) and `if` / `then` / `else` are not read yet, and draft 3 is not supported (see [Roadmap](#roadmap)).
 
 The examples below all use this schema, kept in `schema.ts` next to them:
 
@@ -245,7 +257,8 @@ them. Tuples are not described yet (an array of `unknown` items), nor `additiona
 ### Constraints and annotations
 
 Validation keywords are kept as the `constraints` of the type descriptors they apply to, as JSON Schema applies most of them only to values of one type:
-a `primitive` number (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) or string (`minLength`, `maxLength`, `pattern`,
+a `primitive` number (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, draft 4's boolean `exclusiveMinimum` /
+`exclusiveMaximum` read as the draft 6+ numbers, which leaves no `minimum` / `maximum`) or string (`minLength`, `maxLength`, `pattern`,
 `contentEncoding`), an `array` (`minItems`, `maxItems`, `uniqueItems`), and a `record` or `model` (`minProperties`, `maxProperties`). `format` applies
 to values of any type (JSON Schema predefines string formats only, but allows custom ones, e.g. `int32` or `decimal` for a number), so every one of
 these holds it, a `boolean` nothing else. Every keyword is always there, `undefined` if the schema has none, and a `type` array naming several types
@@ -337,6 +350,23 @@ const checkedInvalid = invalid satisfies TSSchemaJSONCollection;
 console.log(checkedPeople.$defs.Person.properties.name.type);
 ```
 
+Schemas of earlier drafts are checked and read the same way (see [Usage](#usage)), e.g. a draft-07 collection of `definitions`, using draft 4's
+boolean `exclusiveMinimum`:
+
+```ts showcase=ts
+import { reflect, type TSSchemaJSONCollection } from '@ofzza/tsschema';
+
+const legacy = {
+  definitions: { Reading: { type: 'object', properties: { value: { type: 'number', minimum: 0, exclusiveMinimum: true } }, required: ['value'] } },
+} as const;
+const checkedLegacy = legacy satisfies TSSchemaJSONCollection; // This will work
+
+const reading = reflect(checkedLegacy).getDefinition('Reading');
+const readingValue = reading.typeDescriptor.properties.value.type.constraints; // { minimum: undefined, exclusiveMinimum: 0, … }
+
+console.log(reading.name, readingValue.minimum, readingValue.exclusiveMinimum);
+```
+
 ### The tsschema command
 
 The `tsschema` command, installed with the package, generates TypeScript files that keep the literal types of a JSON schema file. It requires Node 22 or
@@ -403,7 +433,7 @@ overwrite a file it did not generate. Run `npx tsschema --help` for all options,
 
 ### Enums
 
-With `--enums`, the enums a collection defines in `$defs` are generated as runtime values too, into a separate `<name>.enums.ts` file, keeping them
+With `--enums`, the enums a collection defines in `$defs` (or `definitions`) are generated as runtime values too, into a separate `<name>.enums.ts` file, keeping them
 apart from the types. Each is re-exported by name from `<name>.schema.ts` in the `module` and `types` modes, or from `<name>.models.ts` in the `sidecar`
 mode with `--models` (a `.d.json.ts` declaration file can not re-export values; without `--models`, import `<name>.enums.ts` directly). An enum takes
 the place of its definition's `--models` type alias. Enums are recognised as `TSschema`'s [type descriptors](#type-descriptors) describe them: an
@@ -435,7 +465,7 @@ TypeScript `enum`s come with caveats, so `--enums object` generates an `as const
   fits a numeric enum, but a string does not fit a string enum, so a value read from a model has to be cast to it. The type of an `as const` object
   is the union of its values, which fits both ways.
 
-Only the enums defined in `$defs` are generated, as an enum used inline (e.g. the `propertyNames` of a record) has no name to generate it under. An
+Only the enums defined in `$defs` (or `definitions`) are generated, as an enum used inline (e.g. the `propertyNames` of a record) has no name to generate it under. An
 enum whose values TypeScript can not hold as members (values other than strings and numbers, duplicate names, or names which are numbers, such as
 those of `enum: [1, 2]` without `x-enumNames`) is not generated, and keeps its type alias. A `null` value is left out of the enum, so a nullable
 enum's inferred type is the enum's type or `null`.
@@ -632,11 +662,12 @@ console.log(ada);
 - **Runtime reflection** - runtime utilities for inspecting the same model, property and path information the utility types infer. Partly
   available: navigating a schema's definitions, properties and paths, and describing their types, see [Runtime reflection](#runtime-reflection).
   Validating values is still to come.
-- **JSON schema versions** - support for the differences between JSON schema drafts, such as `definitions` next to `$defs`, `prefixItems` versus
-  `items` / `additionalItems`, and vendor keywords (`x-decorators`, `x-enumNames`) versus their 2020-12 equivalents. Not available yet: schemas are
-  read as draft-07 with `$defs`.
+- **JSON schema versions** - support for the differences between JSON schema drafts. Partly available: drafts 4 to 2020-12 are read as one lenient
+  superset (`definitions` next to `$defs`, JSON pointer escapes in `$ref`s, draft 4's boolean exclusive bounds), see [Usage](#usage). Still to come:
+  tuples in both forms (`prefixItems` versus `items` / `additionalItems`), `dependencies` versus `dependentRequired` / `dependentSchemas`, and vendor
+  keywords (`x-decorators`, `x-enumNames`) versus their 2020-12 equivalents.
 - **Multiple files and URLs** - loading a schema from more than one file or URL, synchronously or asynchronously, resolving `$ref`s across them. Not
-  available yet: every `$ref` must point into the same schema's `$defs`.
+  available yet: every `$ref` must point into the same schema's `$defs` (or `definitions`).
 
 # Development
 

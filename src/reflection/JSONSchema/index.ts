@@ -17,8 +17,8 @@ export {
   getJSONSchemaKeyword,
   type JSONSchemaKeyword,
   type JSONSchemaKeywordValueType,
-} from './JSONSchema7.js';
-export { JSONSchemaCollectionFragmentFacet, type JSONSchemaCollectionParsedFragment } from './CollectionFragment.js';
+} from './JSONSchema.js';
+export { JSONSchemaCollectionFragmentFacet, getJSONSchemaDefinitionsKeyword, type JSONSchemaCollectionParsedFragment } from './CollectionFragment.js';
 export {
   JSONSchemaFragmentFacet,
   getJSONSchemaFragmentTypeBranches,
@@ -47,4 +47,4 @@ export { JSONSchemaAllOfTypeFragmentFacet } from './AllOfTypeFragment.js';
 export { JSONSchemaAnyOfTypeFragmentFacet } from './AnyOfTypeFragment.js';
 export { JSONSchemaOneOfTypeFragmentFacet } from './OneOfTypeFragment.js';
 export { JSONSchemaNotTypeFragmentFacet } from './NotTypeFragment.js';
-export { JSONSchemaReferenceFragmentFacet } from './ReferenceFragment.js';
+export { JSONSchemaReferenceFragmentFacet, unescapeJSONSchemaPointerSegment } from './ReferenceFragment.js';

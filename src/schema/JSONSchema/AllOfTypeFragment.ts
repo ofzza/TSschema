@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `allOf` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 import type { JSONSchemaFragmentType } from './Fragment.js';
 
@@ -15,7 +15,7 @@ export type JSONSchemaAllOfTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is an all-of-types definition (i.e., contains an `allOf` property).
  */
-export type JSONSchemaFragmentIsAllOfType<T extends JSONSchema7> = T extends JSONSchemaAllOfTypeFragment ? true : false;
+export type JSONSchemaFragmentIsAllOfType<T extends JSONSchema> = T extends JSONSchemaAllOfTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema all-of-types definition, as the intersection of all the listed fragments' types. An empty `allOf` places no
  * constraint and infers `unknown`.

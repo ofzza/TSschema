@@ -2,10 +2,10 @@
  * Facets of JSON schema `not` fragments: the facets of the negated fragment.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaNotTypeFragment } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaDefinitionName, JSONSchemaNotTypeFragment } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentFacets } from './FragmentFacets.js';
-import { isJSONSchemaObject } from './JSONSchema7.js';
+import { isJSONSchemaObject } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema not-type definition, which is any schema fragment containing a `not` property. Parses the negated fragment on construction.
@@ -21,7 +21,7 @@ export class JSONSchemaNotTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a not-type definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaNotTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaNotTypeFragment {
     return isJSONSchemaObject(fragment?.['not']);
   }
 

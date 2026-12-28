@@ -2,7 +2,7 @@
  * Facets of JSON schema `allOf` fragments: the facets of each listed fragment.
  */
 
-import type { JSONSchema7, JSONSchemaAllOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaAllOfTypeFragment, JSONSchemaCollection, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
 import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentsFacets } from './FragmentFacets.js';
 
@@ -20,7 +20,7 @@ export class JSONSchemaAllOfTypeFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is an all-of-types definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaAllOfTypeFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaAllOfTypeFragment {
     return fragment?.['allOf'] instanceof Array;
   }
 

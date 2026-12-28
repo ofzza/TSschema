@@ -15,6 +15,10 @@ type JSONSchemaAssessmentTitleProperty = JSONSchemaAssessmentModel['properties']
 type JSONSchemaAssessmentKindProperty = JSONSchemaAssessmentModel['properties']['kind'];
 //   ^?
 
+import type { default as draft7Schema } from '../../res/sidecar/draft7.json';
+type JSONSchemaDraft7Collection = typeof draft7Schema;
+//   ^?
+
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
  */
@@ -226,6 +230,18 @@ describe('TSSchemaProperty', () => {
       // Person.mentor refers back to Person, so the set of valid paths is infinite and can only be resolved, never enumerated.
       type EmailWrapper = TSSchemaProperty<JSONSchemaFixtureCollection, 'Assessment', 'class.professor.mentor.mentor.mentor.email'>;
       expect(true satisfies AssertTypeEquality<EmailWrapper, TSSchemaProperty<JSONSchemaFixtureCollection, 'Person', 'email'>>).toBe(true);
+    });
+
+    it('Wraps a property addressed by a path through references into a draft 4 to 7 collection, of `definitions`', () => {
+      // res/draft7.json: Person.mentor is a `#/definitions/Person` reference, Person.stale a `#/$defs/Role` one, which a collection of `definitions` can not
+      // resolve (see PLAN.md › Segment 8 › Q1), so a path into it addresses a property of unknown type
+      type NameWrapper = TSSchemaProperty<JSONSchemaDraft7Collection, 'Person', 'mentor.mentor.name'>;
+      expect(true satisfies AssertTypeEquality<NameWrapper, TSSchemaProperty<JSONSchemaDraft7Collection, 'Person', 'name'>>).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<NameWrapper>, string>).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaDraft7Collection, 'Person', 'role'>>, 'admin' | 'user'>).toBe(
+        true,
+      );
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaDraft7Collection, 'Person', 'stale.any'>>, unknown>).toBe(true);
     });
 
     it('Wraps a property of, or addressed by a path through, the object branch of a type array, e.g. of a nullable model', () => {

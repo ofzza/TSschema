@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `type: "object"` fragments without `properties`: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 
 /**
@@ -16,7 +16,7 @@ export type JSONSchemaObjectTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is an object type definition (i.e., contains a `type="object"` property and no `properties` property).
  */
-export type JSONSchemaFragmentIsObjectType<T extends JSONSchema7> = T extends JSONSchemaObjectTypeFragment ? true : false;
+export type JSONSchemaFragmentIsObjectType<T extends JSONSchema> = T extends JSONSchemaObjectTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema object type definition
  * TODO: Support `propertyNames`, `patternProperties`, `additionalProperties`, `minProperties`, `maxProperties`, `required` (only supported for models), `readOnly`. `writeOnly`

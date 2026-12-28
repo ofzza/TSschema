@@ -8,9 +8,10 @@
  */
 
 import type {
-  JSONSchema7,
+  JSONSchema,
   JSONSchemaCollection,
   JSONSchemaDefinitionName,
+  JSONSchemaDefinitions,
   JSONSchemaFragmentType,
   JSONSchemaNotCollectionFragment,
 } from '../schema/JSONSchema/index.js';
@@ -45,7 +46,7 @@ import { getTSSchemaTypeDescriptor, type TSSchemaTypeDescriptorOf } from './Type
  * @param schema JSON schema to reflect
  * @returns Reflection of the schema's root fragment
  */
-export function reflect<TSchema extends JSONSchema7>(schema: TSchema): TSSchemaFragmentReflection<_ReflectedSchema<TSchema>, _ReflectedFragment<TSchema>> {
+export function reflect<TSchema extends JSONSchema>(schema: TSchema): TSSchemaFragmentReflection<_ReflectedSchema<TSchema>, _ReflectedFragment<TSchema>> {
   const facets = parseJSONSchema(schema) as Array<JSONSchemaFragmentFacet<any, any, any>>;
   const collection = facets.find((facet) => facet instanceof JSONSchemaCollectionFragmentFacet);
   return new TSSchemaFragmentReflection(facets.filter((facet) => facet !== collection) as Array<any>, {
@@ -57,12 +58,12 @@ export function reflect<TSchema extends JSONSchema7>(schema: TSchema): TSSchemaF
 /**
  * Infers the collection a reflected schema's fragments belong to: the schema itself if it is a collection, the unspecified collection otherwise
  */
-type _ReflectedSchema<TSchema extends JSONSchema7> = TSchema extends JSONSchemaCollection ? TSchema : JSONSchemaCollection;
+type _ReflectedSchema<TSchema extends JSONSchema> = TSchema extends JSONSchemaCollection ? TSchema : JSONSchemaCollection;
 
 /**
  * Infers the fragment a reflected schema's root is reflected as: the root fragment of a collection, the schema itself otherwise
  */
-type _ReflectedFragment<TSchema extends JSONSchema7> =
+type _ReflectedFragment<TSchema extends JSONSchema> =
   // Collection
   TSchema extends JSONSchemaCollection
     ? JSONSchemaCollectionRootFragment<TSchema>
@@ -268,7 +269,7 @@ export class TSSchemaFragmentReflection<
         : new TSSchemaDefinitionReflection(facets as Array<any>, {
             collection: this._collection,
             name,
-            fragment: (this._collection?.fragment.$defs as Record<string, unknown>)[name as string],
+            fragment: (this._collection?.fragment[this._collection.keyword as '$defs' | 'definitions'] as Record<string, unknown>)[name as string],
           })
     ) as _TSSchemaReflectionDefinition<TSchema, TDefinitionName>;
   }
@@ -412,7 +413,7 @@ export class TSSchemaDefinitionReflection<
  * Gets the fragment of a collection's definition, as the collection facet parses it (see `JSONSchemaParsedFragment`)
  */
 type _TSSchemaDefinitionFragment<TSchema extends JSONSchemaCollection, TName extends JSONSchemaDefinitionName<TSchema>> = JSONSchemaParsedFragment<
-  TSchema['$defs'][TName]
+  JSONSchemaDefinitions<TSchema>[TName]
 >;
 
 // #endregion

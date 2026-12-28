@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `not` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 
 /**
@@ -14,7 +14,7 @@ export type JSONSchemaNotTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is a not-type definition (i.e., contains a `not` property).
  */
-export type JSONSchemaFragmentIsNotType<T extends JSONSchema7> = T extends JSONSchemaNotTypeFragment ? true : false;
+export type JSONSchemaFragmentIsNotType<T extends JSONSchema> = T extends JSONSchemaNotTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema not-type definition. Not yet supported, so places no constraint and infers `unknown`.
  */

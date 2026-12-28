@@ -2,7 +2,7 @@
  * Typescript utilities for JSON schema `type: "null"` fragments: detection and value type inference.
  */
 
-import type { JSONSchema7 } from './JSONSchema7.js';
+import type { JSONSchema } from './JSONSchema.js';
 import type { JSONSchemaNotCollectionFragment } from './CollectionFragment.js';
 
 /**
@@ -14,7 +14,7 @@ export type JSONSchemaNullTypeFragment = JSONSchemaNotCollectionFragment & {
 /**
  * Determines if a JSON schema fragment is a null type definition (i.e., contains a `type="null"` property).
  */
-export type JSONSchemaFragmentIsNullType<T extends JSONSchema7> = T extends JSONSchemaNullTypeFragment ? true : false;
+export type JSONSchemaFragmentIsNullType<T extends JSONSchema> = T extends JSONSchemaNullTypeFragment ? true : false;
 /**
  * Infers a value type from a JSON schema null type definition
  */

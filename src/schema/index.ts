@@ -6,7 +6,7 @@
  * `TSSchemaJSONCollection`, which an `as const` schema can be checked against with `satisfies`.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaModelFragment, JSONSchemaNotCollectionFragment } from './JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaModelFragment, JSONSchemaNotCollectionFragment } from './JSONSchema/index.js';
 import type { JSONSchemaCollectionWrapper, TSSchemaDefinitionName } from './TSSchemaCollection.js';
 import type { JSONSchemaFragmentWrapper, TSSchemaFragmentPropertyName, TSSchemaFragmentType } from './TSSchemaFragment.js';
 import type { JSONSchemaModelPropertyWrapper, TSSchemaPropertyType } from './TSSchemaProperty.js';
@@ -19,7 +19,7 @@ export type { TSSchemaProperty } from './TSSchemaProperty.js';
  * Represents any JSON schema, with every property optionally read-only, so that a schema declared `as const` can be checked against it with `satisfies`
  * without losing its literal types.
  */
-export type TSSchemaJSONSchema = JSONSchema7;
+export type TSSchemaJSONSchema = JSONSchema;
 /**
  * Represents a JSON schema collection (a JSON schema defining its fragments in `$defs`), with every property optionally read-only, so that a collection
  * declared `as const` can be checked against it with `satisfies` without losing its literal types.

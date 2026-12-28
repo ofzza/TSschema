@@ -2,9 +2,9 @@
  * Facets of JSON schema `enum` fragments: the enumerated values, and their names.
  */
 
-import type { JSONSchema7, JSONSchemaCollection, JSONSchemaEnumFragment, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
+import type { JSONSchema, JSONSchemaCollection, JSONSchemaEnumFragment, JSONSchemaDefinitionName } from '../../schema/JSONSchema/index.js';
 import { JSONSchemaFragmentFacet, type JSONSchemaFragmentFacetOptions } from './Fragment.js';
-import { getJSONSchemaValueName, type JSONSchemaValueName } from './JSONSchema7.js';
+import { getJSONSchemaValueName, type JSONSchemaValueName } from './JSONSchema.js';
 
 /**
  * Parses a JSON schema enum definition, which is any schema fragment containing an `enum` property.
@@ -19,7 +19,7 @@ export class JSONSchemaEnumFragmentFacet<
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is an enum definition
    */
-  public static is(fragment: JSONSchema7): fragment is JSONSchemaEnumFragment {
+  public static is(fragment: JSONSchema): fragment is JSONSchemaEnumFragment {
     return fragment?.['enum'] instanceof Array;
   }
 

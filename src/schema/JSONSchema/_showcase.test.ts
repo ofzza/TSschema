@@ -20,12 +20,15 @@ import type {
   JSONSchemaFragmentIsModel,
   JSONSchemaFragmentIsPrimitiveType,
   JSONSchemaDefinitionName,
+  JSONSchemaDefinitions,
+  JSONSchemaDefinitionsKeyword,
   JSONSchemaFragmentPropertyName,
   JSONSchemaFragmentType,
   JSONSchemaFragmentTypeBranch,
   JSONSchemaModelFragmentType,
   JSONSchemaPrimitiveTypeFromName,
   JSONSchemaPrimitiveTypeFragmentType,
+  JSONSchemaReferenceDefinitionName,
   JSONSchemaReferenceFragmentType,
 } from './index.js';
 
@@ -56,7 +59,7 @@ describe('Showcase', () => {
   describe('JSONSchema type utilities', () => {
     // Each nested describe shows one group of utilities; src/reflection/JSONSchema/_showcase.test.ts walks through their runtime mirror, the fragment facets.
     describe('Collections and their fragments', () => {
-      // Collections (CollectionFragment.ts): telling one apart, and its definition names.
+      // Collections (CollectionFragment.ts): telling one apart, its definitions and their names, from `$defs` or a draft 4 to 7 `definitions`.
       it('Tells a collection (a schema with $defs) apart from a fragment, and gets its definition names', () => {
         type IsCollection = JSONSchemaFragmentIsCollection<Schema>;
         //   ^?
@@ -70,6 +73,22 @@ describe('Showcase', () => {
         const checked = schema satisfies JSONSchemaCollection;
         // Breakpoint: inspect `checked`, the schema itself: these utilities are all compile-time, with nothing to compute at runtime
         expect(checked).toBe(schema);
+      });
+
+      it('Reads the definitions of a draft 4 to 7 collection from `definitions`, unless it has `$defs`', () => {
+        type Draft7 = { readonly definitions: { readonly Role: { readonly enum: readonly ['student', 'teacher'] } } };
+        type Keyword = JSONSchemaDefinitionsKeyword<Draft7>;
+        //   ^?
+        // Keyword: 'definitions'
+        expect(true satisfies AssertTypeEquality<Keyword, 'definitions'>).toBe(true);
+        type Definitions = JSONSchemaDefinitions<Draft7>;
+        //   ^?
+        // Definitions: { readonly Role: { readonly enum: readonly ['student', 'teacher'] } }
+        expect(true satisfies AssertTypeEquality<Definitions, Draft7['definitions']>).toBe(true);
+        type Both = JSONSchemaDefinitionName<Schema & { readonly definitions: { readonly Ignored: {} } }>;
+        //   ^?
+        // Both: 'Person' | 'Role'
+        expect(true satisfies AssertTypeEquality<Both, 'Person' | 'Role'>).toBe(true);
       });
     });
 
@@ -146,6 +165,17 @@ describe('Showcase', () => {
         //   ^?
         // Unresolved: unknown
         expect(true satisfies AssertTypeEquality<Unresolved, unknown>).toBe(true);
+      });
+
+      it('Gets the definition a reference names, by a single, unescaped JSON pointer segment', () => {
+        type Escaped = JSONSchemaReferenceDefinitionName<'#/$defs/a~1b', { readonly $defs: { readonly 'a/b': {} } }>;
+        //   ^?
+        // Escaped: 'a/b'
+        expect(true satisfies AssertTypeEquality<Escaped, 'a/b'>).toBe(true);
+        type OtherKeyword = JSONSchemaReferenceDefinitionName<'#/definitions/Role', Schema>;
+        //   ^?
+        // OtherKeyword: never
+        expect(true satisfies AssertTypeEquality<OtherKeyword, never>).toBe(true);
       });
     });
 

@@ -48,5 +48,26 @@ declare const _4: {
   readonly Models: {
     readonly type: "boolean";
   };
+  readonly "a/b": {
+    readonly type: "string";
+  };
+  readonly "a~b": {
+    readonly type: "number";
+  };
+  readonly Escaped: {
+    readonly type: "object";
+    readonly properties: {
+      readonly slash: {
+        readonly $ref: "#/$defs/a~1b";
+      };
+      readonly tilde: {
+        readonly $ref: "#/$defs/a~0b";
+      };
+    };
+    readonly required: readonly [
+      "slash",
+      "tilde",
+    ];
+  };
 };
 export { _0 as $schema, _1 as $id, _2 as title, _3 as "x-vendor", _4 as $defs };

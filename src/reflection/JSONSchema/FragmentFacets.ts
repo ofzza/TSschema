@@ -10,7 +10,7 @@
  */
 
 import type {
-  JSONSchema7,
+  JSONSchema,
   JSONSchemaAllOfTypeFragment,
   JSONSchemaAnyOfTypeFragment,
   JSONSchemaArrayTypeFragment,
@@ -35,7 +35,7 @@ import {
   type JSONSchemaFragmentFacet,
   type JSONSchemaFragmentFacetOptions,
 } from './Fragment.js';
-import { isJSONSchemaObject } from './JSONSchema7.js';
+import { isJSONSchemaObject } from './JSONSchema.js';
 import { JSONSchemaModelFragmentFacet } from './ModelFragment.js';
 import { JSONSchemaConstFragmentFacet } from './ConstFragment.js';
 import { JSONSchemaEnumFragmentFacet } from './EnumFragment.js';
@@ -54,17 +54,17 @@ import { JSONSchemaReferenceFragmentFacet } from './ReferenceFragment.js';
 /**
  * Parses a JSON schema, by every facet class its root fragment matches. The default way to parse a schema.
  *
- * A collection (a schema with `$defs`) is parsed as a collection facet, parsing every `$defs` fragment by name, followed by the facets of
- * the root's other keywords (the schema with its `$defs` left out). The collection facet is the collection every `$ref` in the schema is resolved
+ * A collection (a schema with `$defs`, or `definitions`) is parsed as a collection facet, parsing every definition by name, followed by the facets
+ * of the root's other keywords (the schema with its `$defs` and `definitions` left out). The collection facet is the collection every `$ref` in the schema is resolved
  * against. Any other schema is parsed with no such collection, so none of its `$ref` can be resolved.
  * @param fragment JSON schema to parse
  * @returns Facets of all fragment types the schema's root fragment matches, or an empty array if it matches none
  */
-export function parseJSONSchema<TFragment extends JSONSchema7>(fragment: TFragment): Array<JSONSchemaFacet<TFragment>> {
+export function parseJSONSchema<TFragment extends JSONSchema>(fragment: TFragment): Array<JSONSchemaFacet<TFragment>> {
   // Parse a collection, and its root fragment against it
   if (JSONSchemaCollectionFragmentFacet.is(fragment)) {
     const collection = new JSONSchemaCollectionFragmentFacet(fragment);
-    const { $defs: _defs, ...root } = fragment;
+    const { $defs: _defs, definitions: _definitions, ...root } = fragment;
     return [collection, ...createJSONSchemaFragmentFacets(root as JSONSchemaNotCollectionFragment, { collection: collection })] as Array<
       JSONSchemaFacet<TFragment>
     >;
@@ -74,7 +74,7 @@ export function parseJSONSchema<TFragment extends JSONSchema7>(fragment: TFragme
 }
 
 /**
- * Parses a JSON schema collection (a schema with `$defs`) as a collection facet alone, parsing every `$defs` fragment by name. The shortcut for
+ * Parses a JSON schema collection (a schema with `$defs`, or `definitions`) as a collection facet alone, parsing every definition by name. The shortcut for
  * the common case of a schema used as a collection of definitions.
  *
  * Unlike `parseJSONSchema`, it does not parse the root's other keywords. Each call parses the schema anew, so the collection facet it returns is
@@ -84,7 +84,7 @@ export function parseJSONSchema<TFragment extends JSONSchema7>(fragment: TFragme
  */
 export function parseJSONSchemaCollection<TFragment extends JSONSchemaCollection>(fragment: TFragment): JSONSchemaCollectionFragmentFacet<TFragment> {
   // Reject a non-collection, only possible from untyped code
-  if (!JSONSchemaCollectionFragmentFacet.is(fragment)) throw new TypeError('A JSON schema collection must contain a `$defs` object');
+  if (!JSONSchemaCollectionFragmentFacet.is(fragment)) throw new TypeError('A JSON schema collection must contain a `$defs` or a `definitions` object');
   return new JSONSchemaCollectionFragmentFacet(fragment);
 }
 
@@ -167,7 +167,7 @@ const _JSONSchemaTypeIndependentKeywords = ['const', 'enum', '$ref', 'allOf', 'a
  * collection facet and the facets of its root fragment (see `JSONSchemaCollectionRootFragment`), any other schema the facets of the
  * fragment itself, in the unspecified collection (`JSONSchemaCollection`) as no collection is known.
  */
-export type JSONSchemaFacet<TFragment extends JSONSchema7> =
+export type JSONSchemaFacet<TFragment extends JSONSchema> =
   // Collection
   TFragment extends JSONSchemaCollection
     ? JSONSchemaCollectionFragmentFacet<TFragment> | JSONSchemaFragmentFacetOf<TFragment, undefined, JSONSchemaCollectionRootFragment<TFragment>>

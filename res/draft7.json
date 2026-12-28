@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:tsschema:schema:draft7",
+  "title": "draft7",
+  "definitions": {
+    "Person": {
+      "description": "A person, mentored by another",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "mentor": { "$ref": "#/definitions/Person" },
+        "role": { "$ref": "#/definitions/Role" },
+        "stale": { "$ref": "#/$defs/Role" }
+      },
+      "required": ["name", "role", "stale"]
+    },
+    "Role": { "enum": ["admin", "user"] }
+  }
+}
