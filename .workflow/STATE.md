@@ -2,8 +2,7 @@
 
 ## Next session: start here
 
-Planning stage: value validation as Segment 11 (approach in `SPEC.md` § 4). Next step: draft Segment 11 in `PLAN.md` and raise its
-choices.
+Implementation stage: Segment 11 (value validation) approved. Next step: step 1 of `PLAN.md` › Segment 11 (the `tsc` probe).
 
 ## Open questions
 
@@ -85,3 +84,6 @@ Nothing.
   adapter for existing validators; later keyword support includes its validation. Recorded in `SPEC.md` § 4.
 - 2026-12-29: `SPEC.md` § 4 / § 5 and `PLAN.md` › Future segments changes approved ("Approve and commit (Recommended)"); planning of value
   validation as Segment 11 started ("Plan Segment 11 (Recommended)").
+- 2026-12-29: Segment 11 choices answered: Q1-Q6, Q8 "Yes, accept all" (Q1 after a clarification); Q7 "No suite for now, but lets record
+  adding the `official JSON-Schema-Test-Suite` as a roadmap item" (`SPEC.md` § 4). Segment 11 drafted.
+- 2026-12-29: Segment 11 approved ("Approve and commit (Recommended)").

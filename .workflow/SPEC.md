@@ -91,7 +91,9 @@ a separate `<name>.enums.ts` file re-exported by the main generated file, keepin
   own validator walking the fragment facets (so it agrees with our deliberate non-spec readings, which a spec-strict validator would not),
   validating only the keywords the facets parse, with no new dependency; plus a small adapter turning an existing validator (e.g. Ajv) into a
   type guard typed by our inference. From then on, supporting a further keyword or aspect of a schema includes validating it, as part of
-  the same segment.
+  the same segment. Taken by `PLAN.md` › Segment 11.
+- Running the official JSON-Schema-Test-Suite against validation (added 2026-12-29), once more of its keywords are supported, with a skip list
+  for our deliberate deviations from the spec.
 - The `readOnly` and `writeOnly` keywords (in inference and reflection).
 - Tuples and `additionalProperties`, in the type utilities and type descriptors alike.
 - Fuller model generation beyond `--models` type aliases.
@@ -148,6 +150,10 @@ Small: a focused library (2026-11-04). At most one zero-context review before ea
 - **Large OpenAPI documents at type level** (section 4, OpenAPI compatibility). A sidecar or `as const` document types the whole document, `paths`
   included, though inference only walks `components.schemas`; a large document may slow the type checker or hit its limits. Taken by `PLAN.md` ›
   Segment 9; resolved 2026-12-28 by its Q12 timing (200 schemas check in ~1.2 s; a large `paths` adds no check time).
+
+- **Validation accepting what the types reject** (section 4, value validation). `isValid` is a type guard, so a validator that accepts a value
+  its inferred type rejects makes the narrowed type a lie, silently. Taken by `PLAN.md` › Segment 11: every valid case in its tests is paired
+  with an assertion on the narrowed type.
 
 ## Open points
 

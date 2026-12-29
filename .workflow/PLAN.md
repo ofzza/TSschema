@@ -389,16 +389,75 @@ TFragment['type'] : 'object'`, as the bare literal `'object'` took the type chec
 
 None.
 
+## Segment 11: Value validation
+
+Goal: validate values against a reflected schema, at runtime, from `SPEC.md` § 4 › Validating values: our own validator walking the fragment
+facets, validating exactly the keywords they parse (so it agrees with our deliberate non-spec readings), usable as a type guard narrowing to the
+inferred type, plus an adapter turning any existing validator into such a type guard. No new dependency.
+
+### Decisions (2026-12-29)
+
+All "Yes, accept all" (Q1-Q6, Q8, after Q1 was clarified), and Q7 answered separately:
+
+- Q1: two methods on every reflection (`reflect(schema)`, `getDefinition`, `getProperty`), each validating against that reflection's own
+  fragment and resolving `$ref`s through its collection: `isValid(value): value is Type` (stops at the first failure) and
+  `validate(value): Array<TSSchemaValidationError>` (every failure, empty when valid). A property reflection validates the property's value
+  only; its presence is its parent model's `required`. Rejected: one `validate` returning `{ valid, errors }`, and an `assertValid` (can come later).
+- Q2: errors are `{ path, keyword, message }`: `path` the JSON pointer of the failing value within the validated one (`''` for itself), `keyword`
+  the keyword that failed, `message` a short English text. `schemaPath` / `params` can be added later.
+- Q3: an internal `src/reflection/Validation.ts`, walking facets like `TypeDescriptor.ts`, importing no reflection class; facets stay parsing only.
+- Q4: no built-in `format` checks; an optional per call `formats` option (`Record<string, (value: unknown) => boolean>`); a format with no
+  checker is not checked.
+- Q5: additional properties allowed; `oneOf` exactly one member; boolean schema `false` rejects every value (read from the fragment);
+  `required` names a model does not define are still required; `minLength` / `maxLength` in code points; `pattern` as a `u` flag `RegExp`,
+  unanchored, an invalid pattern failing the value; `multipleOf` tolerant of floating point error; `contentEncoding` not checked; content of
+  unknown shape accepts every value; `const` / `enum` / `uniqueItems` by deep JSON equality; `integer` by `Number.isInteger`; non-JSON values
+  (`undefined`, functions, `NaN`, `Infinity`, non-plain objects) fail every typed schema. Each keeps `isValid` sound: it never accepts a value
+  its inferred type rejects.
+- Q6: an exported `asTypeGuard(reflection, validate)`, turning any `(value: unknown) => boolean` (e.g. Ajv's compiled validator) into
+  `(value: unknown) => value is typeof reflection.Type`; the README lists where a spec-strict validator can disagree with our types.
+- Q7: no JSON-Schema-Test-Suite for now ("No suite for now, but lets record adding the `official JSON-Schema-Test-Suite` as a roadmap item");
+  recorded in `SPEC.md` § 4 and Future segments.
+- Q8: Glossary entries **Validation** and **Validation error** in `CONTRIBUTE.md`.
+- Approved as a plan segment on 2026-12-29 ("Approve and commit (Recommended)").
+
+### Steps
+
+1. Probe with `tsc` (session scratch directory, own tsconfig, never `src/`): `isValid` typed `value is JSONSchemaFragmentType<TFragment,
+TSchema>` on the base reflection class narrows for the root, definitions, properties and paths of `res/schema.json` (recursive `Person`),
+   `openapi3.json` and `untyped.json`; `asTypeGuard`'s typing; `tsc --extendedDiagnostics` instantiations against the base commit.
+2. `src/reflection/Validation.ts`: the facet walk, per facet kind (const, enum, primitive type with its constraints, null, array with `items`
+   and its constraints, object type, model with `required` / `properties` / its constraints, reference through the collection, `allOf`, `anyOf`
+   incl. implicit ones, `oneOf`, `not`), the boolean `false` schema from the fragment, the `formats` option, JSON pointer paths (escaping `~` /
+   `/`), stop-at-first vs collect-all modes; a guard against `$ref` cycles that consume no value (`A` → `B` → `A`), keyed by fragment and value
+   along the current walk. Types `TSSchemaValidationError`, `TSSchemaValidationOptions`.
+3. Reflections: `isValid` / `validate` on `TSSchemaFragmentReflection`; `asTypeGuard`; exports from `src/reflection/index.ts` and, one by
+   one, from `src/index.ts` (`asTypeGuard` as a value, the error / options types as types).
+4. Tests: `src/reflection/Validation.test.ts` per keyword and per Q5 point (inline schemas and `res/sidecar/*.json`: recursive models, nullable
+   references, OpenAPI `nullable`, draft 4 bounds, untyped models, a `$ref` cycle), each valid case paired with an `AssertTypeEquality` on the
+   narrowed type; reflection tests for the methods on definitions, properties and paths; purpose comments.
+5. Documentation: README `# Usage` › Runtime reflection gains a Validation section with showcases (`isValid`, `validate` errors, `formats`,
+   `asTypeGuard` with the list of disagreements with spec-strict validators), Coming next and Roadmap updated; `src/_showcase.test.ts`
+   (replacing its `it.todo`) and `src/reflection/_showcase.test.ts`; `CONTRIBUTE.md` glossary and architecture; `AGENTS.md` Layout, Exports and
+   gotchas (soundness rule, the `$ref` cycle guard); `SPEC.md` § 4 marked taken.
+6. Check: `npm run ci` green; built `dist/reflection/JSONSchema/*.js` imported first in turn if imports there changed.
+
+### Open points
+
+- [ ] Pitfall "Validation accepting what the types reject" (`SPEC.md` › Pitfalls): taken by this segment, mitigated by step 4's pairing.
+
 ## Future segments (not planned yet)
 
-From SPEC.md section 4, each to be planned when picked up: value validation, `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
+From SPEC.md section 4, each to be planned when picked up: `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller
 model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async), OpenAPI compatibility Tier 3 (YAML documents, `$ref`s across files, nested `$defs` /
 `$id` in OpenAPI 3.1 component schemas).
 Also: per-layer README pages with live internal showcases (showroom proposal 12, deferred 2026-11-15).
 Also (TODO, 2026-12-29): comparing (some of) our inference tests against `json-schema-to-ts`'s `FromSchema`, as a reference point, most
 useful once harder roadmap items are picked up (tuples, `additionalProperties`, `$ref`s across files). Reference only (see `SPEC.md` § 5);
 adding it as a devDependency is a choice of its own when planned.
-Value validation, when planned: the approach in `SPEC.md` § 4; every later segment adding support for a keyword or aspect of a schema
+Also (roadmap, 2026-12-29): running the official JSON-Schema-Test-Suite against validation, once more of its keywords are supported (with a
+skip list for our deliberate deviations); a test dependency or vendored files, a choice of its own when planned.
+Value validation (Segment 11): every later segment adding support for a keyword or aspect of a schema
 includes its validation.
 
 ## Known open issues
