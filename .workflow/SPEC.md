@@ -87,7 +87,11 @@ a separate `<name>.enums.ts` file re-exported by the main generated file, keepin
   level. Today it parses to no facets and infers `unknown`, with no properties. How to read it is left open until planned: as a model, or, as
   JSON Schema means it, as any value that, if it is an object, has those properties. Approach (2026-12-28): read as a model (as `type:
 'object'`) only when `type` is absent, deliberately not spec-strict; taken and implemented by `PLAN.md` › Segment 10.
-- Validating values against a reflected schema.
+- Validating values against a reflected schema. Approach (2026-12-29): runtime only, typed as a type guard narrowing to the inferred type; our
+  own validator walking the fragment facets (so it agrees with our deliberate non-spec readings, which a spec-strict validator would not),
+  validating only the keywords the facets parse, with no new dependency; plus a small adapter turning an existing validator (e.g. Ajv) into a
+  type guard typed by our inference. From then on, supporting a further keyword or aspect of a schema includes validating it, as part of
+  the same segment.
 - The `readOnly` and `writeOnly` keywords (in inference and reflection).
 - Tuples and `additionalProperties`, in the type utilities and type descriptors alike.
 - Fuller model generation beyond `--models` type aliases.
@@ -113,6 +117,9 @@ Decided against, not missing (see `AGENTS.md` › Gotchas and known issues):
 - Constraints and annotations never change inferred value types.
 - `TSSchemaName` never infers property paths, and no depth-limited path union is offered elsewhere.
 - No `engines` field restricting consumers.
+- No parts of this library replaced by `json-schema-to-ts` (2026-12-29): it does not support recursive schemas, types models as open (an
+  index signature unless `additionalProperties: false`), makes defaulted properties required, covers only the type layer, and would add
+  consumer dependencies. It is kept as a reference point for tests only (see `PLAN.md` › Future segments).
 
 ## 6. Time and complexity budget
 

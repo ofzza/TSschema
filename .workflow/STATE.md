@@ -2,7 +2,8 @@
 
 ## Next session: start here
 
-Segment 10 implemented, and released as `0.1.0-beta.2`. Next step: pick the next item from `PLAN.md` › Future segments.
+Planning stage: value validation as Segment 11 (approach in `SPEC.md` § 4). Next step: draft Segment 11 in `PLAN.md` and raise its
+choices.
 
 ## Open questions
 
@@ -78,3 +79,9 @@ Nothing.
 - 2026-12-29: Segment 10 implemented; notes in `PLAN.md` › Segment 10 › Implementation notes.
 - 2026-12-29: Segment 10 checkpoint approved ("Approve and commit").
 - 2026-12-29: Released `0.1.0-beta.2` to NPM from `develop` ("Continue anyway"; "0.1.0-beta.2 (Recommended)"; dist-tags `beta` and `latest`).
+- 2026-12-29: `json-schema-to-ts` discussed: kept as a reference point for tests only, comparing tests a TODO in `PLAN.md` › Future segments
+  ("a good reference point for out tests and nothing more then").
+- 2026-12-29: Value validation approach agreed ("I agree with everythign stated"): own validator over the facets, only parsed keywords, an
+  adapter for existing validators; later keyword support includes its validation. Recorded in `SPEC.md` § 4.
+- 2026-12-29: `SPEC.md` § 4 / § 5 and `PLAN.md` › Future segments changes approved ("Approve and commit (Recommended)"); planning of value
+  validation as Segment 11 started ("Plan Segment 11 (Recommended)").

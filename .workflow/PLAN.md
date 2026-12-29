@@ -395,6 +395,11 @@ From SPEC.md section 4, each to be planned when picked up: value validation, `re
 model generation, support for different JSON schema versions (beyond Segment 8's Tier 1), loading from several files or URLs (sync or async), OpenAPI compatibility Tier 3 (YAML documents, `$ref`s across files, nested `$defs` /
 `$id` in OpenAPI 3.1 component schemas).
 Also: per-layer README pages with live internal showcases (showroom proposal 12, deferred 2026-11-15).
+Also (TODO, 2026-12-29): comparing (some of) our inference tests against `json-schema-to-ts`'s `FromSchema`, as a reference point, most
+useful once harder roadmap items are picked up (tuples, `additionalProperties`, `$ref`s across files). Reference only (see `SPEC.md` § 5);
+adding it as a devDependency is a choice of its own when planned.
+Value validation, when planned: the approach in `SPEC.md` § 4; every later segment adding support for a keyword or aspect of a schema
+includes its validation.
 
 ## Known open issues
 
