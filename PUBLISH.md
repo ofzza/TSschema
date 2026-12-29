@@ -88,8 +88,17 @@ Go through every item before each publish.
    npm version <version>            # e.g. 0.1.0, or patch / minor / major
    git push origin develop --follow-tags
    ```
-2. **Merge `develop` into `master`.** Open a pull request from `develop` to `master`, wait for CI to pass on it, and merge. `master` never receives
-   direct commits.
+2. **Merge `develop` into `master`.** Open a pull request from `develop` to `master`, wait for CI to pass on it, and merge it as a fast-forward, so
+   that `master` ends up at the very commit `develop` is at, the one the `v<version>` tag points to:
+
+   ```sh
+   git push origin develop:master      # fast-forwards master to develop; GitHub marks the pull request merged
+   git fetch origin && git rev-parse origin/master develop   # must print the same commit twice
+   ```
+
+   Never use GitHub's "Rebase and merge": it re-creates every commit on `master` (same changes, new commits), so `master` leaves `develop`'s
+   history and the tag. "Create a merge commit" works too, but adds a commit `develop` does not have. `master` never receives any other direct
+   commits.
 
    The merge into `master` also publishes the showroom: check that the `Showroom` workflow run passes, and that [ofzza.github.io/TSschema](https://ofzza.github.io/TSschema/) shows the new version (see [Showroom on GitHub Pages](#showroom-on-github-pages)).
 

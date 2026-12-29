@@ -102,3 +102,9 @@ Nothing.
 - 2026-12-29: Segment 12 checkpoint "Discuss": navigation widened to `360px`; then put on hold until the user releases a `showroom` fixing the navigation at narrow widths.
 - 2026-12-29: `showroom` 0.1.0-beta.7 released by the user; Segment 12 upgraded to it, back at its checkpoint.
 - 2026-12-29: Segment 12 approved: "Approve and commit".
+- 2026-12-29: Release 0.1.0-beta.3 started (version "0.1.0-beta.3 (Recommended)", notes "Use as drafted", "Yes, all steps"): `develop` pushed,
+  tagged `v0.1.0-beta.3`, PR #17 merged by rebase, which rewrote the commits on `master`; stopped and reported before publishing.
+- 2026-12-29: Stop resolved: the user chose "Force-push develop to master (Recommended)"; `master` force-pushed back to `d434804` (`develop`).
+- 2026-12-29: 0.1.0-beta.3 published to npm (`--tag beta`, then `latest`; with `--ignore-scripts` after a passing dry run, the user's choice
+  "(b)"), GitHub pre-release `v0.1.0-beta.3` created, showroom deployed from `master`, smoke test of the published package passed.
+- 2026-12-29: Fast path ("Yes, fast path (Recommended)"): `PUBLISH.md` › step 2 now fast-forwards `master` to `develop`, never "Rebase and merge".
