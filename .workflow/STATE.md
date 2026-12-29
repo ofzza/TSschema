@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Segment 10 (properties without `type: 'object'`) implemented and committed. Next step: pick the next item from `PLAN.md` › Future segments.
+Segment 10 implemented, and released as `0.1.0-beta.2`. Next step: pick the next item from `PLAN.md` › Future segments.
 
 ## Open questions
 
@@ -77,3 +77,4 @@ Nothing.
   instead of the harness scratch directory (Working files); deleted and resumed ("Delete and resume").
 - 2026-12-29: Segment 10 implemented; notes in `PLAN.md` › Segment 10 › Implementation notes.
 - 2026-12-29: Segment 10 checkpoint approved ("Approve and commit").
+- 2026-12-29: Released `0.1.0-beta.2` to NPM from `develop` ("Continue anyway"; "0.1.0-beta.2 (Recommended)"; dist-tags `beta` and `latest`).
