@@ -461,6 +461,50 @@ TSchema>` on the base reflection class narrows for the root, definitions, proper
 - [x] Pitfall "Validation accepting what the types reject" (`SPEC.md` › Pitfalls): taken by this segment; resolved by `Validation.test.ts`
       pairing each valid case with an assertion on the narrowed type, and the `AGENTS.md` gotcha.
 
+## Segment 12: Showroom beta.6, feature order and review
+
+Goal: on request (2026-12-29), upgrade `@ofzza/showroom` to its latest version (`0.1.0-beta.6`, from `0.1.0-beta.3`), list the features
+everywhere in one order (Code generation, Type inference, Runtime reflection, Runtime validation), give Runtime validation a section of its own,
+and review the showroom for every feature being properly represented.
+
+### Decisions (2026-12-29)
+
+- Done after Segment 11 is committed, as a commit of its own ("Commit Seg. 11 first (Recommended)").
+- `## Runtime validation` becomes a Usage section of its own, after Runtime reflection (from its `### Validation`), with its own navigation entry
+  and top-level `describe` in `src/_showcase.test.ts` ("Own ## section (Recommended)").
+- The order applies to the Usage `##` sections themselves and the showcase's top-level `describe`s, not just lists and the navigation ("Reorder
+  sections too (Recommended)").
+- The showroom review lists its findings, numbered with recommendations, before anything is changed for them ("List findings first
+  (Recommended)").
+- Q1: the tagline (README, `package.json` `description`) ends "... for type reflection and value validation", and `keywords` gain
+  `validation` ("Add validation (Recommended)").
+- Q2: the Roadmap lists only what is still to come, grouped by feature in the new order (Code generation, Type inference, Runtime reflection),
+  then JSON schema versions, OpenAPI and Multiple files; available features are documented in Usage only, and Runtime validation gets no
+  bullet ("Only what's left (Recommended)"). Rejected: keeping each feature's scope description, reordered.
+- Q3: the `## Code generation: Schemas from JSON files` heading is renamed `## Code generation`, and every link to its anchor updated
+  (README, `showroom.json`, `AGENTS.md`, …) ("Rename to \"Code generation\""). Rejected: keeping the heading.
+- Approved as a plan segment on 2026-12-29 ("Approve and commit plan").
+
+### Steps
+
+1. Upgrade: `@ofzza/showroom` to `^0.1.0-beta.6` (devDependency range and lockfile), `ci:showroom` green; re-check the package
+   self-reference (`AGENTS.md` › showroom depends on a published `@ofzza/tsschema`), as before. beta.4 to beta.6 add `styling` (widths,
+   accent colour, logo, favicon, default theme), embedded pages (`[...](file.md 'embed')`) and `targets`; none of them is required.
+2. Order: README (tagline, Usage intro list, `##` sections, Roadmap rewritten as Q2 says, the Code generation heading renamed as Q3 says),
+   `showroom.json` navigation, `src/_showcase.test.ts` top-level
+   `describe`s, and `package.json` `description` / `keywords`; prose referring to earlier or later sections reworked where moving breaks it.
+3. `## Runtime validation`: the `### Validation` content moved and split under its own `###` headings, the validation types moved from
+   reflection's Exported types into it, the Usage intro list and Roadmap given a Runtime validation entry.
+4. Review: build the showroom and walk every page, navigation entry, showcase (views, console, marks) and link against the feature list and
+   the exports; findings, numbered with options and a recommendation, discussed before acting (whatever is approved is done in this segment).
+5. Documentation: `AGENTS.md` (Layout's showcase entry and the showcase gotcha: four top-level `describe`s in the new order; the showroom
+   version the self-reference was checked with), `CONTRIBUTE.md` if it lists the features, `SPEC.md` if it does.
+6. Check: `npm run ci` green, and the showroom served for your review before the checkpoint.
+
+### Open points
+
+None.
+
 ## Future segments (not planned yet)
 
 From SPEC.md section 4, each to be planned when picked up: `readOnly` / `writeOnly`, tuples and `additionalProperties`, fuller

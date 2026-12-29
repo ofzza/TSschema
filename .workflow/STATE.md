@@ -2,8 +2,8 @@
 
 ## Next session: start here
 
-Planning stage: Segment 12 (showroom upgrade to the latest `@ofzza/showroom`, `## Runtime validation` as its own section, features ordered Code
-generation, Type inference, Runtime reflection, Runtime validation, and a review of the showroom). Next step: draft Segment 12 in `PLAN.md`.
+Implementation stage: Segment 12 (showroom beta.6, feature order and review) approved. Next step: step 1 of `PLAN.md` › Segment 12
+(the upgrade).
 
 ## Open questions
 
@@ -93,3 +93,5 @@ Nothing.
   validation", showroom review); answered "Commit Seg. 11 first (Recommended)", "Own ## section (Recommended)", "Reorder sections too
   (Recommended)", "List findings first (Recommended)".
 - 2026-12-29: Segment 11 checkpoint approved ("Approve and commit").
+- 2026-12-29: Segment 12 drafted; choices answered: Q1 "Add validation (Recommended)", Q2 "Only what's left (Recommended)", Q3 "Rename
+  to \"Code generation\""; approved ("Approve and commit plan").
