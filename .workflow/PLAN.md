@@ -336,7 +336,7 @@ OpenAPI documents at type level" (Q12). Tier 3 (YAML, `$ref`s across files, nest
 - Codegen needed no detection change beyond `_getDefinitionsPath` returning the path's segments: `Models` indexes
   `Schema['components']['schemas']`, and enums are found through `reflect`.
 
-## Segment 10: Properties without `type: 'object'`
+## Segment 10: Properties without `type: 'object'` (done)
 
 Goal: read a fragment with `properties` and no `type` as a model, in every layer (type inference, reflection, code generation), from `SPEC.md` § 4 ›
 Properties without `type: 'object'`. Not spec-strict on purpose: JSON Schema reads such a fragment as "any value; if it is an object, it has
@@ -371,6 +371,19 @@ inheritance member next to a `$ref`, infers the same either way.
    showcases, `CONTRIBUTE.md` glossary (Model: `type: 'object'`, or no `type`, with `properties`), `AGENTS.md` (Layout fixtures, a gotcha on
    the non-strict reading), `SPEC.md` § 4.
 6. Check: `npm run ci` green; built `dist/reflection/JSONSchema/*.js` modules imported first in turn if imports changed.
+
+### Implementation notes (2026-12-29)
+
+- Step 1 probe (copies of the repository in the session scratch directory): every case inferred as planned, and the type check stayed at ~961k
+  instantiations against 956k on the base commit (check times vary 4-17 s between runs on this machine, so instantiations are the measure).
+- Q2 deviation in typing only: the model facet's `type` is `'object'` at runtime as decided, but typed `'type' extends keyof TFragment ?
+TFragment['type'] : 'object'`, as the bare literal `'object'` took the type check to 6.07M instantiations and broke `getProperty` path types
+  (`| undefined`, TS2589). Recorded as a gotcha in `AGENTS.md`.
+- `TSSchemaProperty` on an `allOf` definition (e.g. `res/untyped.json`'s `Derived`) is still rejected at the call site, as before: the type layer
+  requires a model at a path's first step (`AGENTS.md` › getProperty resolves like TSSchemaProperty); reflection's `getProperty` finds it.
+- Tests changed with the behaviour: "Rejects a non-model" (type and runtime) and "Infers unknown from a non-model" (type) asserted that
+  `properties` without `type` is no model; they now assert `type: 'string'` next to `properties`, and `required` alone, instead.
+- No README showcase added: the `# Usage` model term states the reading; the new behaviour is covered by the layer tests.
 
 ### Open points
 

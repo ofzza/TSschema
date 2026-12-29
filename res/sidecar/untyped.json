@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "properties": { "id": { "type": "string" } },
+      "required": ["id"]
+    },
+    "Untyped": {
+      "description": "A model with properties and no type",
+      "properties": {
+        "name": { "type": "string" },
+        "address": {
+          "properties": { "city": { "type": "string" } },
+          "required": ["city"]
+        }
+      },
+      "required": ["name"]
+    },
+    "Derived": {
+      "allOf": [{ "$ref": "#/$defs/Base" }, { "properties": { "extra": { "type": "boolean" } } }]
+    },
+    "Text": {
+      "type": "string",
+      "properties": { "ignored": { "type": "string" } }
+    }
+  }
+}

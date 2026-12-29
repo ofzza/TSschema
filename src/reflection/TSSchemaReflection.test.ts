@@ -9,6 +9,7 @@ import { default as jsonSchema } from '../../res/sidecar/schema.json';
 import { default as draft7Schema } from '../../res/sidecar/draft7.json';
 import { default as openapi3Schema } from '../../res/sidecar/openapi3.json';
 import { default as swagger2Schema } from '../../res/sidecar/swagger2.json';
+import { default as untypedSchema } from '../../res/sidecar/untyped.json';
 
 /**
  * Schema collection with a model at its root, and models reached through references, combinators, arrays and objects of unknown shape
@@ -162,7 +163,24 @@ describe('Reflection', () => {
 
     describe('Properties', () => {
       // getProperty and propertyNames, which resolve like the type layer's TSSchemaProperty, with deliberate differences (see AGENTS.md › getProperty resolves
-      // like TSSchemaProperty, with deliberate differences).
+      // like TSSchemaProperty, with deliberate differences), on the inline collection above and on the res/untyped.json fixture (models with no `type`).
+      it('Reflects the properties of models with properties and no type', () => {
+        // res/untyped.json: Untyped, its nested `address` and Derived's `allOf` member have no `type`, and are read as models; Text's `type: 'string'` wins
+        // over its `properties`. See AGENTS.md › Gotchas and known issues.
+        const root = reflect(untypedSchema);
+        const untyped = root.getDefinition('Untyped');
+        expect(untyped.propertyNames).toEqual(['name', 'address']);
+        expect(true satisfies AssertTypeEquality<(typeof untyped.propertyNames)[number], 'name' | 'address'>).toBe(true);
+        const city = untyped.getProperty('address.city');
+        expect([city.name, city.required, city.typeDescriptor.kind]).toEqual(['city', true, 'primitive']);
+        expect(true satisfies AssertTypeEquality<typeof city.Type, string>).toBe(true);
+        const extra = root.getDefinition('Derived').getProperty('extra');
+        expect([extra.required, extra.typeDescriptor.kind]).toEqual([false, 'primitive']);
+        expect(true satisfies AssertTypeEquality<typeof extra.Type, boolean>).toBe(true);
+        expect(root.getDefinition('Text').propertyNames).toEqual([]);
+        expect(true satisfies AssertTypeEquality<typeof untyped.Type, { name: string; address?: { city: string } }>).toBe(true);
+      });
+
       it('Reflects a property by its name', () => {
         // A property found in a single model keeps that model's facets, by identity.
         const cat = reflect(_schema).getDefinition('Cat');

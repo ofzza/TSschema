@@ -1,6 +1,6 @@
 /**
- * Facets of JSON schema model fragments (`type: "object"` with `properties`): property names, the facets of each property and the required
- * property names, and the validation keywords applying to objects.
+ * Facets of JSON schema model fragments (`type: "object"`, or no `type`, with `properties`): property names, the facets of each property and the
+ * required property names, and the validation keywords applying to objects.
  */
 
 import type {
@@ -15,8 +15,8 @@ import { createJSONSchemaNestedFragmentFacets, type JSONSchemaNestedFragmentFace
 import { getJSONSchemaKeyword, isJSONSchemaObject, type JSONSchemaKeyword } from './JSONSchema.js';
 
 /**
- * Parses a JSON schema model definition, which is any object schema fragment containing `properties`. Parses each property's fragment on
- * construction.
+ * Parses a JSON schema model definition, which is any schema fragment containing `properties` and either `type: "object"` or no `type` at all (see
+ * `JSONSchemaModelFragment`). Parses each property's fragment on construction.
  */
 export class JSONSchemaModelFragmentFacet<
   TSchema extends JSONSchemaCollection,
@@ -24,19 +24,20 @@ export class JSONSchemaModelFragmentFacet<
   TFragment extends JSONSchemaModelFragment = JSONSchemaModelFragment,
 > extends JSONSchemaFragmentFacet<TSchema, TName, TFragment> {
   /**
-   * Determines if a JSON schema fragment is a model definition (i.e., an object with `properties`). The runtime counterpart of
+   * Determines if a JSON schema fragment is a model definition (i.e., `properties` with `type: "object"` or no `type`). The runtime counterpart of
    * `JSONSchemaFragmentIsModel`.
    * @param fragment JSON fragment to check
    * @returns `true` if the fragment is a model definition
    */
   public static is(fragment: JSONSchema): fragment is JSONSchemaModelFragment {
-    return fragment?.type === 'object' && isJSONSchemaObject(fragment?.['properties']);
+    return (fragment?.type === undefined || fragment?.type === 'object') && isJSONSchemaObject(fragment?.['properties']);
   }
 
   /**
-   * The fragment's `type`, always `"object"`
+   * The fragment's `type`, always `"object"`, also for a fragment with no `type`. Typed through the fragment's own `type` when it has one, as typing it
+   * `'object'` alone made the type check of every facet's descriptor several times slower (see `AGENTS.md` › Gotchas).
    */
-  public readonly type: TFragment['type'];
+  public readonly type: 'type' extends keyof TFragment ? TFragment['type'] : 'object';
 
   /**
    * Names of all the model's properties
@@ -76,7 +77,7 @@ export class JSONSchemaModelFragmentFacet<
    */
   public constructor(fragment: TFragment, options: JSONSchemaFragmentFacetOptions<TSchema, TName> = {}) {
     super(fragment, options);
-    this.type = fragment['type'];
+    this.type = (fragment['type'] ?? 'object') as 'type' extends keyof TFragment ? TFragment['type'] : 'object';
     this.names = Object.keys(fragment['properties']) as Array<JSONSchemaFragmentPropertyName<TFragment>>;
     this.properties = Object.fromEntries(
       Object.entries(fragment['properties']).map(([name, property]) => [name, createJSONSchemaNestedFragmentFacets(property, this._collection)]),

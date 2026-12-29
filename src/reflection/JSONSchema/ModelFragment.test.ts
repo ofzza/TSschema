@@ -11,6 +11,7 @@ import {
 import { default as jsonSchema } from '../../../res/sidecar/schema.json';
 type JSONSchemaFixtureCollection = typeof jsonSchema;
 //   ^?
+import { default as untypedSchema } from '../../../res/sidecar/untyped.json';
 
 /**
  * Small collection, used in the tests below
@@ -37,7 +38,8 @@ describe('Reflection', () => {
     describe('Model fragment', () => {
       // JSONSchemaModelFragmentFacet: its static `is` (the runtime JSONSchemaFragmentIsModel), the property `names`, the facets of each property (parsed on
       // construction), the `required` names, the validation keywords of objects (and `format`, applying to values of any type) and the type-only `Type`. Facets are taken from a JSONSchemaCollectionFragmentFacet parsing the small inline
-      // collection above (a recursive Person with a boolean schema property and a `required` naming an undefined property) and the res/schema.json fixture.
+      // collection above (a recursive Person with a boolean schema property and a `required` naming an undefined property), the res/schema.json fixture, and
+      // the res/untyped.json fixture (models with `properties` and no `type`).
       // Each runtime `expect` on a parsed value is paired with an AssertTypeEquality on its static type.
       it('Detects a model', () => {
         expect(JSONSchemaModelFragmentFacet.is(_schema.$defs.Person)).toBe(true);
@@ -45,10 +47,18 @@ describe('Reflection', () => {
         expect(JSONSchemaModelFragmentFacet.is({ type: 'object', properties: {} })).toBe(true);
       });
 
+      it('Detects a model with properties and no type', () => {
+        // Read as a model on purpose, though JSON Schema also accepts any non-object value for it. See AGENTS.md › Gotchas and known issues.
+        expect(JSONSchemaModelFragmentFacet.is({ properties: { a: { type: 'string' } } })).toBe(true);
+        expect(JSONSchemaModelFragmentFacet.is(untypedSchema.$defs.Untyped)).toBe(true);
+      });
+
       it('Rejects a non-model', () => {
         expect(JSONSchemaModelFragmentFacet.is({ type: 'object' })).toBe(false);
-        expect(JSONSchemaModelFragmentFacet.is({ properties: { a: { type: 'string' } } })).toBe(false);
         expect(JSONSchemaModelFragmentFacet.is({ type: 'string' })).toBe(false);
+        // An explicit `type` other than `object` wins over `properties`, and no keyword but `properties` makes a fragment with no `type` a model
+        expect(JSONSchemaModelFragmentFacet.is(untypedSchema.$defs.Text)).toBe(false);
+        expect(JSONSchemaModelFragmentFacet.is({ required: ['a'] })).toBe(false);
         expect(JSONSchemaModelFragmentFacet.is({ type: 'object', properties: [] } as any)).toBe(false);
       });
 
@@ -57,6 +67,21 @@ describe('Reflection', () => {
         expect(person).toBeInstanceOf(JSONSchemaModelFragmentFacet);
         expect(person.type).toBe('object');
         expect(true satisfies AssertTypeEquality<typeof person, JSONSchemaModelFragmentFacet<_Schema, 'Person', _Person>>).toBe(true);
+      });
+
+      it('Parses a model with properties and no type', () => {
+        // Its `type` is `'object'` all the same, typed through a conditional rather than as the bare literal. See AGENTS.md › Gotchas and known issues.
+        const untyped = new JSONSchemaCollectionFragmentFacet(untypedSchema).$defs.Untyped[0];
+        expect(untyped).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+        expect(untyped.type).toBe('object');
+        expect(true satisfies AssertTypeEquality<typeof untyped.type, 'object'>).toBe(true);
+        expect(untyped.names).toEqual(['name', 'address']);
+        expect(true satisfies AssertTypeEquality<(typeof untyped.names)[number], 'name' | 'address'>).toBe(true);
+        expect(untyped.required).toEqual(['name']);
+        expect(true satisfies AssertTypeEquality<(typeof untyped.required)[number], 'name'>).toBe(true);
+        const [address] = untyped.properties.address;
+        expect(address).toBeInstanceOf(JSONSchemaModelFragmentFacet);
+        expect(true satisfies AssertTypeEquality<typeof untyped.Type, { name: string; address?: { city: string } }>).toBe(true);
       });
 
       it('Gets the names of all properties of a model', () => {

@@ -47,7 +47,9 @@ A few terms used below:
 - A **collection** is a schema defining named fragments, its **definitions** (models, enums, ...), in `$defs` (or, in drafts 4 to 7, `definitions`),
   or an OpenAPI document defining them in its `components.schemas` (or, in Swagger 2.0, `definitions`). Definitions reference one another as
   `{ $ref: '#/$defs/<name>' }` (or `{ $ref: '#/definitions/<name>' }`, `{ $ref: '#/components/schemas/<name>' }`).
-- A **model** is an object fragment with `properties`.
+- A **model** is a fragment with `properties` and `type: 'object'`, or with `properties` and no `type` at all. The latter is read as a model on
+  purpose, though JSON Schema also accepts any value which is not an object for it; an explicit `type` other than `'object'` is not a model, and its
+  `properties` are ignored.
 - A **path** is a dot-separated list of property names, addressing a property of a nested model (e.g. `'mentor.age'`).
 - A **constraint** is a validation keyword limiting the values of a type (`minimum`, `maxLength`, `format`, `maxItems`, ...), and an **annotation** a
   keyword describing a fragment (`title`, `description`, `default`, ...) or one of its **decorators**, listed by the `x-decorators` vendor keyword.
@@ -709,8 +711,6 @@ console.log(ada);
 
 `TSschema` is being built towards the following scope, all driven by a single JSON schema describing your data models:
 
-- **Properties without `type: 'object'`** - reading the properties of a schema that has `properties` but no `type: 'object'`, in type inference and
-  runtime reflection alike. Not available yet: such a schema infers `unknown` and has no properties to reflect.
 - **Deep type inference** - utility types inferring model names, property names, property paths and their types directly from the schema, at compile
   time. Partly available, see [Type inference](#type-inference). Property paths address properties (see [TSSchemaProperty](#tsschemaproperty)), while
   [TSSchemaName](#tsschemaname) deliberately infers direct names only, never paths.

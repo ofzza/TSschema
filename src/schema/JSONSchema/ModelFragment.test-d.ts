@@ -34,7 +34,7 @@ describe('JSONSchema', () => {
     // Each file in this directory holds the tests of one fragment kind under this describe.
     describe('Model fragment', () => {
       // JSONSchemaModelFragment / JSONSchemaFragmentIsModel, the JSONSchemaFragmentPropertyName utility and the value type JSONSchemaModelFragmentType,
-      // inferred from a `type: 'object'` fragment with `properties`. Tested at type level only, on models of the res/schema.json fixture and on inline
+      // inferred from a fragment with `properties` and `type: 'object'` or no `type`. Tested at type level only, on models of the res/schema.json fixture and on inline
       // fragments (both `as const`-style readonly and plain, to tell the schema literal's modifiers apart from what `required` says), by AssertTypeEquality and
       // AssertTypeAssignable, with `@ts-expect-error` negatives for the modifiers a model must not infer.
       it('Detects a model', () => {
@@ -42,10 +42,20 @@ describe('JSONSchema', () => {
         expect(true satisfies AssertTypeAssignable<AssessmentModel, JSONSchemaModelFragment>).toBe(true);
       });
 
+      it('Detects a model with properties and no type', () => {
+        // Read as a model on purpose, though JSON Schema also accepts any non-object value for it. See AGENTS.md › Gotchas and known issues.
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ properties: { a: { type: 'string' } } }>, true>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ readonly properties: { readonly a: { readonly type: 'string' } } }>, true>).toBe(
+          true,
+        );
+      });
+
       it('Rejects a non-model', () => {
         expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ type: 'object' }>, false>).toBe(true);
-        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ properties: { a: { type: 'string' } } }>, false>).toBe(true);
         expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ type: 'string' }>, false>).toBe(true);
+        // An explicit `type` other than `object` wins over `properties`, and no keyword but `properties` makes a fragment with no `type` a model
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ type: 'string'; properties: { a: { type: 'string' } } }>, false>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentIsModel<{ required: ['a'] }>, false>).toBe(true);
       });
 
       it('Gets the names of all properties of a model', () => {
@@ -204,11 +214,19 @@ describe('JSONSchema', () => {
         expect(true satisfies AssertTypeEquality<Model, unknown>).toBe(true);
       });
 
+      it('Infers the value type of a model with properties and no type', () => {
+        type Model = JSONSchemaFragmentType<{
+          readonly properties: { readonly a: { readonly type: 'string' }; readonly n: { readonly properties: { readonly x: { readonly type: 'number' } } } };
+          readonly required: readonly ['a'];
+        }>;
+        expect(true satisfies AssertTypeEquality<Model, { a: string; n?: { x?: number } }>).toBe(true);
+      });
+
       it('Infers unknown from a non-model', () => {
         expect(true satisfies AssertTypeEquality<JSONSchemaModelFragmentType<{ type: 'string' }>, unknown>).toBe(true);
-        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentType<{ readonly properties: { readonly a: { readonly type: 'string' } } }>, unknown>).toBe(
-          true,
-        );
+        expect(true satisfies AssertTypeEquality<JSONSchemaModelFragmentType<{ type: 'string'; properties: { a: { type: 'string' } } }>, unknown>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentType<{ type: 'string'; properties: { a: { type: 'string' } } }>, string>).toBe(true);
+        expect(true satisfies AssertTypeEquality<JSONSchemaFragmentType<{ required: ['a'] }>, unknown>).toBe(true);
       });
     });
   });

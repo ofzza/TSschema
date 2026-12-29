@@ -99,7 +99,8 @@ describe('Reflection', () => {
   // Type descriptors (TypeDescriptor.ts): getTSSchemaTypeDescriptor, building one from a fragment's facets, and its type-level mirror TSSchemaTypeDescriptorOf.
   // Most cases describe an inline fragment with `_describe` (parsed with no collection, and inferred under the unspecified collection), asserting the runtime
   // descriptor with `toEqual` next to an `AssertTypeEquality` on its inferred type. References use the recursive `_schema` collection above, named enums
-  // the res/sidecar/enum.json and schema.json fixtures, and OpenAPI 3.0 `nullable` fragments the res/sidecar/openapi3.json fixture.
+  // the res/sidecar/enum.json and schema.json fixtures, and OpenAPI 3.0 `nullable` fragments the res/sidecar/openapi3.json fixture. A model with `properties`
+  // and no `type` is compared with the same model with `type: 'object'`.
   describe('TypeDescriptor', () => {
     // The runtime builder with its inferred types, then what only the type-level mirror does.
     describe('getTSSchemaTypeDescriptor', () => {
@@ -410,6 +411,18 @@ describe('Reflection', () => {
             >
           >,
         ).toBe(true);
+      });
+
+      it('Describes a fragment with properties and no type as a model, the same as with `type: object`', () => {
+        // Read as a model on purpose, though JSON Schema also accepts any non-object value for it. See AGENTS.md › Gotchas and known issues.
+        const untyped = _describe({ properties: { id: { type: 'string' }, note: true }, required: ['id'] });
+        const typed = _describe({ type: 'object', properties: { id: { type: 'string' }, note: true }, required: ['id'] });
+        expect(untyped).toEqual(typed);
+        expect(true satisfies AssertTypeEquality<typeof untyped, typeof typed>).toBe(true);
+        // An explicit `type` other than `object` wins over `properties`
+        const text = _describe({ type: 'string', properties: { id: { type: 'string' } } });
+        expect(text).toEqual({ kind: 'primitive', type: 'string', constraints: _noStringConstraints, nullable: false });
+        expect(true satisfies AssertTypeEquality<typeof text, _String>).toBe(true);
       });
 
       it('Describes allOf, nullable only if every member is, and not, never nullable', () => {

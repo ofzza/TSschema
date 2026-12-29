@@ -19,6 +19,10 @@ import type { default as openapi3Schema } from '../../res/sidecar/openapi3.json'
 type JSONSchemaOpenAPI3Collection = typeof openapi3Schema;
 //   ^?
 
+import type { default as untypedSchema } from '../../res/sidecar/untyped.json';
+type JSONSchemaUntypedCollection = typeof untypedSchema;
+//   ^?
+
 /**
  * Infers the type of a model definition from the fixture schema collection, addressed by name
  */
@@ -177,6 +181,14 @@ describe('TSSchemaFragment', () => {
       type NodePropertyName = 'value' | 'next' | 'tags' | 'child';
       expect(true satisfies AssertTypeEquality<TSSchemaFragmentPropertyName<TSSchemaFragment<_TypeArrayCollection, 'Node'>>, NodePropertyName>).toBe(true);
       expect(true satisfies AssertTypeEquality<TSSchemaFragmentPropertyName<TSSchemaFragment<_TypeArrayCollection, 'Mixed'>>, 'a'>).toBe(true);
+    });
+
+    it('Gets the property names of a model with properties and no type', () => {
+      // res/untyped.json: read as a model on purpose, unless an explicit `type` other than `object` is set. See AGENTS.md › Gotchas and known issues.
+      expect(
+        true satisfies AssertTypeEquality<TSSchemaFragmentPropertyName<TSSchemaFragment<JSONSchemaUntypedCollection, 'Untyped'>>, 'name' | 'address'>,
+      ).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaFragmentPropertyName<TSSchemaFragment<JSONSchemaUntypedCollection, 'Text'>>, never>).toBe(true);
     });
 
     it('Gets no property names from a wrapper of a fragment which is not a model', () => {

@@ -1,5 +1,6 @@
 /**
- * Typescript utilities for JSON schema model fragments (`type: "object"` with `properties`): detection, property names and value type inference.
+ * Typescript utilities for JSON schema model fragments (`type: "object"`, or no `type`, with `properties`): detection, property names and value type
+ * inference.
  */
 
 import type { JSONSchema } from './JSONSchema.js';
@@ -7,12 +8,14 @@ import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from './Co
 import type { JSONSchemaFragmentType } from './Fragment.js';
 
 /**
- * Represents a JSON schema model definition, which is any object schema fragment containing `properties`.
+ * Represents a JSON schema model definition, which is any schema fragment containing `properties` and either `type: "object"` or no `type` at all. A
+ * fragment with `properties` and no `type` is read as a model on purpose, though JSON Schema accepts any non-object value for it too, as that is how
+ * it is meant. An explicit `type` other than `"object"` is not a model, its `properties` being ignored.
  * TODO: Support `boolean schemas (valid JSON schema)`, `propertyNames`, `patternProperties`, `additionalProperties`, `minProperties`, `maxProperties`, `readOnly`. `writeOnly`
  */
-export type JSONSchemaModelFragment = JSONSchemaNotCollectionFragment & { type: 'object'; properties: Record<string, JSONSchema> };
+export type JSONSchemaModelFragment = JSONSchemaNotCollectionFragment & { type?: 'object'; properties: Record<string, JSONSchema> };
 /**
- * Determines if a JSON schema fragment is a model definition (i.e., an object with `properties`).
+ * Determines if a JSON schema fragment is a model definition (i.e., `properties` with `type: "object"` or no `type`).
  */
 export type JSONSchemaFragmentIsModel<T extends JSONSchema> = T extends JSONSchemaModelFragment ? true : false;
 /**
@@ -31,7 +34,7 @@ export type JSONSchemaModelFragmentType<
   T extends JSONSchemaNotCollectionFragment,
   TSchemaCollection extends JSONSchemaCollection = JSONSchemaCollection,
 > = T extends {
-  type: 'object';
+  type?: 'object';
   properties: infer P extends Record<string, JSONSchema>;
 }
   ? // Homomorphic mapped types: replace the `readonly` / `?` modifiers they would otherwise copy from the schema literal, making required properties

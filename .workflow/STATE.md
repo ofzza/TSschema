@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-Segment 10 (properties without `type: 'object'`) approved. Next step: implement it, starting with step 1 (the `tsc` probe and timing, in scratch).
+Segment 10 (properties without `type: 'object'`) implemented and committed. Next step: pick the next item from `PLAN.md` › Future segments.
 
 ## Open questions
 
@@ -73,3 +73,7 @@ Nothing.
 - 2026-12-28: Stop and report: `.workflow/STATE.md` was formatted with Prettier without keeping a copy first (agent-facing procedure); text
   unchanged; resumed ("resume").
 - 2026-12-29: Segment 10 approved ("Approve").
+- 2026-12-29: Stop and report: throwaway pre-format copies written to `.workflow/.temp/scratch/` (and earlier `.workflow/.temp/scratch-fmt/`)
+  instead of the harness scratch directory (Working files); deleted and resumed ("Delete and resume").
+- 2026-12-29: Segment 10 implemented; notes in `PLAN.md` › Segment 10 › Implementation notes.
+- 2026-12-29: Segment 10 checkpoint approved ("Approve and commit").

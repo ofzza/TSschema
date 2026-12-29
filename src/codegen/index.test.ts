@@ -31,6 +31,9 @@ import { Size as OpenAPI3Size, Status as OpenAPI3Status } from '../../res/module
 import type { Models as Swagger2SidecarModels } from '../../res/sidecar/swagger2.models.js';
 import type { Models as Swagger2ModuleModels } from '../../res/module/swagger2.schema.js';
 import type { Models as Swagger2TypesModels } from '../../res/types/swagger2.schema.js';
+import type { Models as UntypedSidecarModels } from '../../res/sidecar/untyped.models.js';
+import type { Models as UntypedModuleModels } from '../../res/module/untyped.schema.js';
+import type { Models as UntypedTypesModels } from '../../res/types/untyped.schema.js';
 import type { Models as EnumSidecarModels } from '../../res/sidecar/enum.models.js';
 import type * as EnumSidecarModelsModule from '../../res/sidecar/enum.models.js';
 import { NamedEnum as SidecarNamedEnum } from '../../res/sidecar/enum.models.js';
@@ -355,8 +358,8 @@ describe('codegen', () => {
     // Over the committed res/ fixtures as imported in each mode: schema.json as the realistic case, edge.json for non-identifier, reserved,
     // colliding and escaped names, enum.json for the generated enums (TS enums in the sidecar and module fixtures, as const objects in the types
     // fixtures), whose values are checked at runtime and whose types against the inferred model types, draft7.json / draft4.json for
-    // collections of `definitions` (with draft 4's boolean exclusive bounds), and openapi3.json / swagger2.json for OpenAPI documents (of
-    // `components.schemas` and of `definitions`, with `nullable` / `x-nullable`).
+    // collections of `definitions` (with draft 4's boolean exclusive bounds), openapi3.json / swagger2.json for OpenAPI documents (of
+    // `components.schemas` and of `definitions`, with `nullable` / `x-nullable`), and untyped.json for models with `properties` and no `type`.
     it('Types the schema identically in every output mode', () => {
       // A sidecar-typed JSON import is a module namespace, whose top-level members are not `readonly`, so it is compared through
       // _ReadOnlyTopLevel. See AGENTS.md › The type of a sidecar-typed JSON import is a module namespace.
@@ -379,6 +382,16 @@ describe('codegen', () => {
       expect(true satisfies AssertTypeEquality<OpenAPI3TypesModels, OpenAPI3ModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<Swagger2SidecarModels, Swagger2ModuleModels>).toBe(true);
       expect(true satisfies AssertTypeEquality<Swagger2TypesModels, Swagger2ModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<UntypedSidecarModels, UntypedModuleModels>).toBe(true);
+      expect(true satisfies AssertTypeEquality<UntypedTypesModels, UntypedModuleModels>).toBe(true);
+    });
+
+    it('Infers model types of models with properties and no type', () => {
+      // res/untyped.json: Untyped (with a nested untyped model) and Derived's untyped `allOf` member are read as models; Text's explicit `type: 'string'`
+      // wins over its `properties`
+      expect(true satisfies AssertTypeEquality<UntypedModuleModels['Untyped'], { name: string; address?: { city: string } }>).toBe(true);
+      expect(true satisfies AssertTypeEquality<UntypedModuleModels['Derived'], { id: string } & { extra?: boolean }>).toBe(true);
+      expect(true satisfies AssertTypeEquality<UntypedModuleModels['Text'], string>).toBe(true);
     });
 
     it('Infers model types of OpenAPI documents, and generates their enums', () => {

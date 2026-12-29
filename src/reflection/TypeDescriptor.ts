@@ -177,7 +177,7 @@ export interface TSSchemaRecordTypeDescriptor<TValues = TSSchemaTypeDescriptor, 
 }
 
 /**
- * Describes a model (`type: "object"` with `properties`), by each of its properties, and which of them are required
+ * Describes a model (`properties` with `type: "object"` or no `type`), by each of its properties, and which of them are required
  */
 export interface TSSchemaModelTypeDescriptor<
   TProperties = { readonly [name: string]: TSSchemaModelPropertyDescriptor },

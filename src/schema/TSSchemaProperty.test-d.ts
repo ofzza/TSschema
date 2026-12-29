@@ -23,6 +23,10 @@ import type { default as openapi3Schema } from '../../res/sidecar/openapi3.json'
 type JSONSchemaOpenAPI3Collection = typeof openapi3Schema;
 //   ^?
 
+import type { default as untypedSchema } from '../../res/sidecar/untyped.json';
+type JSONSchemaUntypedCollection = typeof untypedSchema;
+//   ^?
+
 /**
  * OpenAPI 3 document whose model references another through a nullable `allOf`, as OpenAPI 3.0 generators write a nullable reference
  */
@@ -303,6 +307,16 @@ describe('TSSchemaProperty', () => {
       type AWrapper = TSSchemaProperty<_JSONSchemaNestingModel, 'nested.a'>;
       expect(true satisfies AssertTypeEquality<AWrapper, TSSchemaProperty<_JSONSchemaNestingModel['properties']['nested'], 'a'>>).toBe(true);
       expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<AWrapper>, string>).toBe(true);
+    });
+
+    it('Wraps a property of, or addressed by a path through, a model with properties and no type', () => {
+      // res/untyped.json: Untyped and its nested `address` have no `type`, and are read as models. See AGENTS.md › Gotchas and known issues.
+      type CityWrapper = TSSchemaProperty<JSONSchemaUntypedCollection, 'Untyped', 'address.city'>;
+      expect(true satisfies AssertTypeEquality<CityWrapper['__propertyName'], 'city'>).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<CityWrapper>, string>).toBe(true);
+      expect(true satisfies AssertTypeEquality<TSSchemaPropertyType<TSSchemaProperty<JSONSchemaUntypedCollection, 'Untyped', 'name'>>, string>).toBe(true);
+      // @ts-expect-error `Text` sets `type: 'string'`, which wins over its `properties`, so it has no property names
+      type _IgnoredWrapper = TSSchemaProperty<JSONSchemaUntypedCollection, 'Text', 'ignored'>;
     });
 
     it('Wraps a property addressed by a path through every member of an anyOf, oneOf or allOf, as a union of wrappers', () => {

@@ -78,7 +78,8 @@ Terms are listed in the order they build on each other. Use them as defined here
   `TSSchemaDefinitionName`).
 - **Root fragment** - a collection with its `$defs`, `definitions` and `components` left out (`JSONSchemaCollectionRootFragment`), or a schema with none
   of them as is: what `reflect` reflects. For an OpenAPI document, the rest of the document, with no type keywords.
-- **Model** - a fragment of `type: 'object'` with `properties`. An object fragment without `properties` is _not_ a model.
+- **Model** - a fragment with `properties` and `type: 'object'`, or with `properties` and no `type` (read as a model on purpose, though JSON Schema
+  also accepts non-object values for it). An object fragment without `properties` is _not_ a model, nor is one whose `type` is not `'object'`.
 - **Property** - a named entry of a model's `properties`, and the fragment it names. Its name is the **property name**. Whether it is required is up to
   its model's `required` keyword, never the property itself.
 - **Path** - a dot-separated list of property names (`'mentor.age'`), addressing a property of a nested model. Only resolved, never enumerated (a

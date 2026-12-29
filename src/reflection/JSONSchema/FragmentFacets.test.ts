@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { AssertTypeEquality } from '@ofzza/tsstd';
 import type { JSONSchemaCollection, JSONSchemaNotCollectionFragment } from '../../schema/JSONSchema/index.js';
 import {
+  JSONSchemaAllOfTypeFragmentFacet,
   JSONSchemaAnyOfTypeFragmentFacet,
   JSONSchemaArrayTypeFragmentFacet,
   JSONSchemaCollectionFragmentFacet,
@@ -168,7 +169,8 @@ describe('Reflection', () => {
       // createJSONSchemaFragmentFacets, the router. Tested on the collection above, whose definitions cover several keywords on one fragment, type arrays
       // naming one or several groups of type names, (in)directly recursive references and a fragment with no keywords, by the classes of the facets parsed
       // (`_nodeClasses`), the facets themselves and AssertTypeEquality on their static types; on the res/openapi3.json fixture, whose OpenAPI 3.0 `nullable`
-      // fragments parse as an implicit anyOf; and on the res/schema.json fixture, every definition of which must parse to some facet.
+      // fragments parse as an implicit anyOf; on inline fragments with `properties` and no `type`, parsed as models; and on the res/schema.json fixture, every
+      // definition of which must parse to some facet.
       it('Parses a fragment by every facet type matching it', () => {
         // The facets come in the order the type layer intersects the keywords in.
         expect(_nodeClasses('Enumerated')).toEqual([JSONSchemaEnumFragmentFacet, JSONSchemaPrimitiveTypeFragmentFacet]);
@@ -187,6 +189,28 @@ describe('Reflection', () => {
         expect(collection.$defs.Empty).toEqual([]);
         expect(true satisfies AssertTypeEquality<typeof collection.$defs.Empty, never[]>).toBe(true);
         expect(createJSONSchemaFragmentFacets({ title: 'Annotated' }, { collection: collection })).toEqual([]);
+      });
+
+      it('Parses a fragment with properties and no type as a model, next to its other keywords', () => {
+        // See AGENTS.md › Gotchas and known issues: read as a model on purpose. An explicit `type` other than `object` wins over `properties`.
+        const untyped = { properties: { a: { type: 'string' } }, allOf: [{ required: ['a'] }] } as const;
+        const facets = createJSONSchemaFragmentFacets(untyped);
+        expect(facets.map((facet) => facet.constructor)).toEqual([JSONSchemaModelFragmentFacet, JSONSchemaAllOfTypeFragmentFacet]);
+        expect(
+          true satisfies AssertTypeEquality<
+            (typeof facets)[number],
+            | JSONSchemaModelFragmentFacet<JSONSchemaCollection, undefined, typeof untyped>
+            | JSONSchemaAllOfTypeFragmentFacet<JSONSchemaCollection, undefined, typeof untyped>
+          >,
+        ).toBe(true);
+        const text = { type: 'string', properties: { a: { type: 'string' } } } as const;
+        expect(createJSONSchemaFragmentFacets(text).map((facet) => facet.constructor)).toEqual([JSONSchemaPrimitiveTypeFragmentFacet]);
+        expect(
+          true satisfies AssertTypeEquality<
+            JSONSchemaFragmentFacetOf<JSONSchemaCollection, undefined, typeof text>,
+            JSONSchemaPrimitiveTypeFragmentFacet<JSONSchemaCollection, undefined, typeof text>
+          >,
+        ).toBe(true);
       });
 
       it('Parses a type array naming a single group of type names as if type named it directly', () => {
