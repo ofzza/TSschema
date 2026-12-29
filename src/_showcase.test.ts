@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import type { AssertTypeEquality } from '@ofzza/tsstd';
 import {
   reflect,
+  asTypeGuard,
   type TSSchemaCollection,
   type TSSchemaFragment,
   type TSSchemaProperty,
@@ -26,6 +27,7 @@ import {
   type TSSchemaPrimitiveTypeDescriptor,
   type TSSchemaDecoratorDescriptor,
   type TSSchemaConstraints,
+  type TSSchemaValidationError,
 } from './index.js';
 import { generateFiles, type TSSchemaCodegenEnums } from './codegen/index.js';
 
@@ -278,9 +280,79 @@ describe('Runtime reflection', () => {
     });
   });
 
+  describe('Validation', () => {
+    // Validating values against a reflection's fragment: isValid as a type guard of its inferred type, validate listing every failure by the JSON
+    // pointer of the failing value, `format` checkers passed as an option, and asTypeGuard typing any other validator.
+    it('Narrows a valid value to the type inferred from the reflection', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const value: unknown = JSON.parse('{ "name": "Ada", "age": 36, "role": "teacher", "mentor": null }');
+      const valid = person.isValid(value);
+      // Breakpoint: inspect `valid`
+      expect(valid).toBe(true);
+      if (person.isValid(value)) {
+        const checkedAge = value.age;
+        type CheckedAge = typeof checkedAge;
+        //   ^?
+        // CheckedAge: number
+        expect(true satisfies AssertTypeEquality<CheckedAge, number>).toBe(true);
+        expect(checkedAge).toBe(36);
+      }
+      // @ts-expect-error This will fail at compile time, `value` is still `unknown` outside of the check
+      expect(value.age).toBe(36);
+    });
+
+    it('Lists every failure, by the JSON pointer of the failing value', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const errors = person.validate({ name: '', age: -1, role: 'admin', mentor: { age: 1.5 } });
+      // Breakpoint: inspect `errors`
+      expect(errors).toEqual([
+        { path: '/name', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' },
+        { path: '/age', keyword: 'minimum', message: 'must be >= 0' },
+        { path: '/role', keyword: 'enum', message: 'must be equal to one of the allowed values' },
+        { path: '/mentor', keyword: 'required', message: 'must have required property "name"' },
+        { path: '/mentor', keyword: 'required', message: 'must have required property "role"' },
+        { path: '/mentor/age', keyword: 'type', message: 'must be integer' },
+      ]);
+      type Errors = typeof errors;
+      //   ^?
+      // Errors: TSSchemaValidationError[]
+      expect(true satisfies AssertTypeEquality<Errors, TSSchemaValidationError[]>).toBe(true);
+
+      // A property validates its own value only
+      const nameErrors = person.getProperty('name').validate('');
+      // Breakpoint: inspect `nameErrors`, at the value itself
+      expect(nameErrors).toEqual([{ path: '', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' }]);
+    });
+
+    it('Checks formats only by the checkers given', () => {
+      const age = reflect(schema).getDefinition('Person').getProperty('age');
+      const isInt32 = (value: unknown) => Number.isInteger(value) && Math.abs(value as number) < 2 ** 31;
+      const unchecked = age.isValid(2 ** 40);
+      const checked = age.isValid(2 ** 40, { formats: { int32: isInt32 } });
+      // Breakpoint: inspect `unchecked` and `checked`
+      expect([unchecked, checked]).toEqual([true, false]);
+    });
+
+    it('Wraps another validator as a type guard of the type inferred from the reflection', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const isPerson = asTypeGuard(person, (value) => typeof value === 'object' && value !== null);
+      const value: unknown = { name: 'Ada', age: 36, role: 'teacher' };
+      const guarded = isPerson(value);
+      // Breakpoint: inspect `guarded`
+      expect(guarded).toBe(true);
+      if (isPerson(value)) {
+        const role = value.role;
+        type Role = typeof role;
+        //   ^?
+        // Role: 'student' | 'teacher'
+        expect(true satisfies AssertTypeEquality<Role, 'student' | 'teacher'>).toBe(true);
+        expect(role).toBe('teacher');
+      }
+    });
+  });
+
   describe('Coming next', () => {
     // What the README lists as coming next for reflection, as placeholders.
-    it.todo('Validates values against a reflected schema');
     it.todo('Supports the readOnly and writeOnly keywords');
     it.todo('Describes tuples and additionalProperties');
   });

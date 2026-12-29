@@ -2,7 +2,8 @@
 
 ## Next session: start here
 
-Implementation stage: Segment 11 (value validation) approved. Next step: step 1 of `PLAN.md` › Segment 11 (the `tsc` probe).
+Planning stage: Segment 12 (showroom upgrade to the latest `@ofzza/showroom`, `## Runtime validation` as its own section, features ordered Code
+generation, Type inference, Runtime reflection, Runtime validation, and a review of the showroom). Next step: draft Segment 12 in `PLAN.md`.
 
 ## Open questions
 
@@ -14,7 +15,7 @@ Nothing.
 
 ## Running
 
-Nothing.
+- `npm run showroom` (background task, http://localhost:5173/), for reviewing Segments 11 and 12; gone in a new session.
 
 ## History
 
@@ -87,3 +88,8 @@ Nothing.
 - 2026-12-29: Segment 11 choices answered: Q1-Q6, Q8 "Yes, accept all" (Q1 after a clarification); Q7 "No suite for now, but lets record
   adding the `official JSON-Schema-Test-Suite` as a roadmap item" (`SPEC.md` § 4). Segment 11 drafted.
 - 2026-12-29: Segment 11 approved ("Approve and commit (Recommended)").
+- 2026-12-29: Segment 11 implemented ("Proceed"); notes in `PLAN.md` › Segment 11 › Implementation notes.
+- 2026-12-29: Segment 12 requested (showroom upgrade, feature order "Code generation, Type inference, Runtime reflection, Runtime
+  validation", showroom review); answered "Commit Seg. 11 first (Recommended)", "Own ## section (Recommended)", "Reorder sections too
+  (Recommended)", "List findings first (Recommended)".
+- 2026-12-29: Segment 11 checkpoint approved ("Approve and commit").

@@ -30,10 +30,10 @@ Before committing or requesting a merge, make sure `npm run ci` passes locally (
 
 TSschema is two layers, each built in two levels:
 
-|                                                                           | JSON schema base: one unit per JSON schema keyword, internal                                    | TSSchema level: built on the base, public                                                                                                                      |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Type layer** - compile time, infers names and value types from a schema | `src/schema/JSONSchema/` - fragment types, `JSONSchemaFragmentIs*` checks, value type inference | `src/schema/TSSchema*.ts` - wrappers, `TSSchemaName`, `TSSchemaType`                                                                                           |
-| **Runtime layer** - parses and navigates a schema at runtime              | `src/reflection/JSONSchema/` - facets (parsing a schema)                                        | `src/reflection/TSSchemaReflection.ts` (with `PropertyPath.ts`, `TypeDescriptor.ts`, `Annotations.ts`) - reflections, `reflect`, type descriptors, annotations |
+|                                                                                                | JSON schema base: one unit per JSON schema keyword, internal                                    | TSSchema level: built on the base, public                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Type layer** - compile time, infers names and value types from a schema                      | `src/schema/JSONSchema/` - fragment types, `JSONSchemaFragmentIs*` checks, value type inference | `src/schema/TSSchema*.ts` - wrappers, `TSSchemaName`, `TSSchemaType`                                                                                                                        |
+| **Runtime layer** - parses and navigates a schema, and validates values against it, at runtime | `src/reflection/JSONSchema/` - facets (parsing a schema)                                        | `src/reflection/TSSchemaReflection.ts` (with `PropertyPath.ts`, `TypeDescriptor.ts`, `Annotations.ts`, `Validation.ts`) - reflections, `reflect`, type descriptors, annotations, validation |
 
 - **The JSON schema base** follows JSON schema closely: a file per keyword (`ModelFragment.ts`, `ReferenceFragment.ts`, ...), the same file names in both
   layers. **The TSSchema level** is what users see: it combines the keywords into answers ("what are this model's properties?", "what is this value's
@@ -122,6 +122,11 @@ Terms are listed in the order they build on each other. Use them as defined here
 - **Property descriptor** - an entry of a model descriptor's `properties`: whether the property is `required`, its `type` descriptor and its
   `annotations` (`TSSchemaModelPropertyDescriptor`). _Not_ a type descriptor: being required and annotations belong to the property's place in its
   model, not to its type.
+- **Validation** - checking a value against a reflection's fragment, keyword by keyword, by walking the facets it was parsed into (`isValid`,
+  `validate`, `Validation.ts`). Validates exactly the keywords the facets parse, and never accepts a value the fragment's value type rejects, so
+  `isValid` is a sound type guard. _Not_ the facets' static `is`, which tells whether a fragment matches a facet class.
+- **Validation error** - one keyword a value failed, at one position within it (`TSSchemaValidationError`): the JSON pointer of the failing value
+  (`path`), the `keyword` and a `message`.
 - **Value name** - the name of an `enum` or `const` value where the schema gives none (`getJSONSchemaValueName`): a string is its own name, any other
   value its string form or JSON. Names given by the schema come from `x-enumNames` (an enum) or `title` (each `const` of a `oneOf` described as an enum).
 - **Shape** _(internal to property lookup, `PropertyPath.ts`)_ - something a property can be looked up in: a model, or an **unknown shape** (an object
@@ -141,7 +146,8 @@ Terms are listed in the order they build on each other. Use them as defined here
 
 - A **fragment** is the superterm: a definition, the root fragment and a property's schema are all fragments, and so are `anyOf` members and `items`.
 - A fragment is parsed into zero or more **facets**, one per keyword; a **reflection** holds all facets of one fragment, and describes its type by one
-  **type descriptor** built from them, holding the **constraints** its facets parsed. Its **annotations** are read from the fragment itself.
+  **type descriptor** built from them, holding the **constraints** its facets parsed, and **validates** values by walking the same facets. Its
+  **annotations** are read from the fragment itself.
 - A **definition** and a **property** are fragments with a name, given by their position (`$defs` or `definitions`, `properties`): their reflections are the definition
   and property reflections, and their wrappers the fragment and property wrappers.
 - A **wrapper** (type layer) and a **reflection** (runtime layer) play the same role - a fragment plus where it came from - and agree on every name
@@ -157,7 +163,7 @@ extension), plain comments state the same types for other editors, and `// Break
 - [`src/_showcase.test.ts`](src/_showcase.test.ts) - the public API, as documented in the README.
 - [`src/schema/_showcase.test.ts`](src/schema/_showcase.test.ts) - the wrapper types behind the public API, and how property paths are resolved.
 - [`src/schema/JSONSchema/_showcase.test.ts`](src/schema/JSONSchema/_showcase.test.ts) - the per-keyword JSON schema type utilities everything is built on.
-- [`src/reflection/_showcase.test.ts`](src/reflection/_showcase.test.ts) - the runtime reflection module: the reflections, the facets they hold, the type descriptors built from them (with their constraints), and the annotations read from their fragments.
+- [`src/reflection/_showcase.test.ts`](src/reflection/_showcase.test.ts) - the runtime reflection module: the reflections, the facets they hold, the type descriptors built from them (with their constraints), the annotations read from their fragments, and the validation of values by walking the facets.
 - [`src/reflection/JSONSchema/_showcase.test.ts`](src/reflection/JSONSchema/_showcase.test.ts) - the runtime JSON schema fragment facets (the parsed form of a schema), mirroring
   the type utilities.
 

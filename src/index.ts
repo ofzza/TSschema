@@ -1,10 +1,10 @@
 // Type inference utilities
 export type * from './schema/index.js';
 
-// Runtime reflection: the `reflect` entry point, the reflection classes it creates, the type descriptors they describe their types by (with their
-// constraints) and their annotations (exported as types only)
+// Runtime reflection: the `reflect` entry point and the `asTypeGuard` adapter, the reflection classes it creates, the type descriptors they describe
+// their types by (with their constraints), their annotations and their validation errors and options (exported as types only)
 export type { TSSchemaFragmentReflection, TSSchemaDefinitionReflection, TSSchemaPropertyReflection } from './reflection/index.js';
-export { reflect } from './reflection/index.js';
+export { reflect, asTypeGuard } from './reflection/index.js';
 export type {
   TSSchemaTypeDescriptor,
   TSSchemaUnknownTypeDescriptor,
@@ -31,4 +31,6 @@ export type {
   TSSchemaDecoratorDescriptor,
   TSSchemaDecoratorValue,
   TSSchemaDiscriminatorDescriptor,
+  TSSchemaValidationError,
+  TSSchemaValidationOptions,
 } from './reflection/index.js';

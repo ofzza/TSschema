@@ -389,7 +389,7 @@ TFragment['type'] : 'object'`, as the bare literal `'object'` took the type chec
 
 None.
 
-## Segment 11: Value validation
+## Segment 11: Value validation (done)
 
 Goal: validate values against a reflected schema, at runtime, from `SPEC.md` § 4 › Validating values: our own validator walking the fragment
 facets, validating exactly the keywords they parse (so it agrees with our deliberate non-spec readings), usable as a type guard narrowing to the
@@ -442,9 +442,24 @@ TSchema>` on the base reflection class narrows for the root, definitions, proper
    gotchas (soundness rule, the `$ref` cycle guard); `SPEC.md` § 4 marked taken.
 6. Check: `npm run ci` green; built `dist/reflection/JSONSchema/*.js` imported first in turn if imports there changed.
 
+### Implementation notes (2026-12-29)
+
+- Step 1 probe (a copy of the repository in the session scratch directory): `isValid(value): value is JSONSchemaFragmentType<TFragment, TSchema>`
+  narrows as planned for the root, definitions, properties, paths, OpenAPI and untyped definitions, inline models, `asTypeGuard` and `filter`
+  callbacks; the methods alone add 37 instantiations (969,401 to 969,438). With the new tests and showcases, the type check is at ~1.02M.
+- Every nested fragment is walked together with its facets (`facet.fragment.<keyword>`, a definition's from the collection), as only the fragment
+  tells the boolean schema `false`. `required` is read from the fragment, as the model facet's `required` keeps only defined names (Q5.4).
+- Error reporting beyond Q2: `anyOf` / `oneOf` members are probed without collecting errors; when all members but one only accept `null` and the
+  value is not `null` (a nullable type or reference), that member's errors are reported instead of the combinator's. Errors of one fragment
+  come in facet order (e.g. `enum` before `type`).
+- The `$ref` cycle guard fails a reference resolved again for the same value (by facets array and value identity) with a `$ref` error; a cycle
+  next to a valid alternative (`B: anyOf [$ref A, string]`) still validates.
+- Recorded as an `AGENTS.md` gotcha ("Validation is sound ..."); README gained `### Validation` under Runtime reflection (three showcases).
+
 ### Open points
 
-- [ ] Pitfall "Validation accepting what the types reject" (`SPEC.md` › Pitfalls): taken by this segment, mitigated by step 4's pairing.
+- [x] Pitfall "Validation accepting what the types reject" (`SPEC.md` › Pitfalls): taken by this segment; resolved by `Validation.test.ts`
+      pairing each valid case with an assertion on the narrowed type, and the `AGENTS.md` gotcha.
 
 ## Future segments (not planned yet)
 

@@ -5,9 +5,10 @@
  * The module entry re-exports the JSON schema fragment facets, showcased in depth in `./JSONSchema/_showcase.test.ts`, and the TSSchema* reflection
  * classes wrapping them (`./TSSchemaReflection.ts`): `reflect` reflects a schema's root, from which its definitions and their properties are reflected,
  * each reflection holding all facets its fragment was parsed into, describing its type by a type descriptor built from them (`./TypeDescriptor.ts`), with
- * the validation keywords its facets parsed as constraints, and reading the annotations of its own fragment (`./Annotations.ts`). The package's main entry
- * exports `reflect`, and the reflection classes, descriptors and annotations as types only, showcased for consumers in `src/_showcase.test.ts`; this file
- * shows them together with the facets they hold.
+ * the validation keywords its facets parsed as constraints, reading the annotations of its own fragment (`./Annotations.ts`), and validating values by
+ * walking the same facets (`./Validation.ts`). The package's main entry exports `reflect` and `asTypeGuard`, and the reflection classes, descriptors,
+ * annotations and validation errors as types only, showcased for consumers in `src/_showcase.test.ts`; this file shows them together with the facets
+ * they hold.
  *
  * - Hover any `// ^?` comment in an editor with twoslash query support (VS Code: the recommended `orta.vscode-twoslash-queries` extension) to see the
  *   type inferred for the identifier above it. Every `// ^?` is followed by a plain comment stating the same type, for editors without it.
@@ -22,6 +23,7 @@ import {
   TSSchemaDefinitionReflection,
   TSSchemaPropertyReflection,
   getTSSchemaTypeDescriptor,
+  getTSSchemaValidationErrors,
   parseJSONSchemaCollection,
   reflect,
 } from './index.js';
@@ -138,6 +140,22 @@ describe('Showcase', () => {
       //   ^?
       // DecoratorName: 'System.ComponentModel.DataAnnotations.RangeAttribute'
       expect(true satisfies AssertTypeEquality<DecoratorName, 'System.ComponentModel.DataAnnotations.RangeAttribute'>).toBe(true);
+    });
+
+    it('Validates values by walking the facets a reflection holds', () => {
+      // A reflection's `validate` walks its facets, keyword by keyword, with its fragment alongside them (only the fragment tells the boolean schema
+      // `false`, which parses to no facets): the same walk the module entry exports for any facets. Here the fragment is the single facet's own.
+      const latitude = reflect(jsonSchema).getDefinition('Address').getProperty('latitude');
+      const errors = getTSSchemaValidationErrors(latitude.facets, latitude.facets[0].fragment, 91);
+      // Breakpoint: inspect `errors`, from the primitive type facet's `maximum`
+      expect(errors).toEqual([{ path: '', keyword: 'maximum', message: 'must be <= 90' }]);
+      expect(latitude.validate(91)).toEqual(errors);
+
+      // A nullable reference is an `anyOf` of the reference and `null`: a non-null value fails with the referenced model's own errors
+      const mentor = reflect(jsonSchema).getDefinition('Person').getProperty('mentor');
+      const mentorErrors = mentor.validate({});
+      // Breakpoint: inspect `mentorErrors`, each required property of the referenced `Person`
+      expect(mentorErrors.every((error) => error.keyword === 'required')).toBe(true);
     });
   });
 });

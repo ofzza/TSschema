@@ -37,6 +37,7 @@ import {
 } from './PropertyPath.js';
 import { getTSSchemaAnnotations, type TSSchemaAnnotationsOf } from './Annotations.js';
 import { getTSSchemaTypeDescriptor, type TSSchemaTypeDescriptorOf } from './TypeDescriptor.js';
+import { getTSSchemaValidationErrors, isTSSchemaValidValue, type TSSchemaValidationError, type TSSchemaValidationOptions } from './Validation.js';
 
 // #region Entry point
 
@@ -265,6 +266,28 @@ export class TSSchemaFragmentReflection<
   }
 
   /**
+   * Determines if a value is valid against the reflected fragment, stopping at its first failure (see `validate`). A type guard: a valid value is of the
+   * type inferred from the fragment (see `Type`).
+   * @param value Value to validate
+   * @param options Validation options: the checkers of `format` values (see `TSSchemaValidationOptions`)
+   * @returns `true` if the value is valid
+   */
+  public isValid(value: unknown, options?: TSSchemaValidationOptions): value is JSONSchemaFragmentType<TFragment, TSchema> {
+    return isTSSchemaValidValue(this._facets, this._fragment, value, options);
+  }
+
+  /**
+   * Validates a value against the reflected fragment, by the keywords its facets parse, resolving every `$ref` through the collection the fragment
+   * belongs to. A property's reflection validates the property's value only: whether it must be present is checked by its parent model.
+   * @param value Value to validate
+   * @param options Validation options: the checkers of `format` values (see `TSSchemaValidationOptions`)
+   * @returns Every validation error (see `TSSchemaValidationError`), or an empty array if the value is valid
+   */
+  public validate(value: unknown, options?: TSSchemaValidationOptions): Array<TSSchemaValidationError> {
+    return getTSSchemaValidationErrors(this._facets, this._fragment, value, options);
+  }
+
+  /**
    * Reflects a definition of the collection the fragment belongs to
    * @param name Name of the definition
    * @returns Reflection of the definition, or `undefined` if the collection has no such definition (or the reflected schema has no `$defs`)
@@ -406,6 +429,25 @@ type _TSSchemaReflectionPropertyByName<TSchema extends JSONSchemaCollection, TFr
         ? TSSchemaPropertyReflection<TSchema, F, TName, TParent>
         : never
     : never;
+
+// #endregion
+
+// #region Type guards
+
+/**
+ * Wraps any validator of a reflected fragment's values (e.g. Ajv's validate function compiled from the same schema) as a type guard of the type inferred
+ * from the fragment (see `Type`). The reflection only gives the type: it is not used to validate, so the guard is only as sound as the validator agrees
+ * with the inferred type.
+ * @param _reflection Reflection of the fragment the validator validates values against
+ * @param validator Validator returning whether a value is valid
+ * @returns The validator, as a type guard
+ */
+export function asTypeGuard<TReflection extends TSSchemaFragmentReflection<any, any, any, any>>(
+  _reflection: TReflection,
+  validator: (value: unknown) => boolean,
+): (value: unknown) => value is TReflection['Type'] {
+  return (value: unknown): value is TReflection['Type'] => validator(value);
+}
 
 // #endregion
 

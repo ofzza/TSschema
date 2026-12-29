@@ -34,8 +34,8 @@ $ npm install @ofzza/tsschema --save
 
 `TSschema` works off of a JSON schema whose literal types are kept, such as a schema declared `as const`, and offers:
 
-- [Runtime reflection](#runtime-reflection): navigating a schema at runtime - its definitions, their properties and paths into nested models - and
-  describing their types, with every result fully typed,
+- [Runtime reflection](#runtime-reflection): navigating a schema at runtime - its definitions, their properties and paths into nested models -,
+  describing their types and validating values against them, with every result fully typed,
 - [Code generation](#code-generation-schemas-from-json-files): getting a schema with its literal types into TypeScript, declared `as const` or
   generated from a `.json` file by the `tsschema` command,
 - [Type inference](#type-inference): the type utilities underneath, inferring names and value types from a schema at compile time, for building your
@@ -331,20 +331,101 @@ Neither constraints nor annotations change the value types inferred by `Type` or
 express most constraints (string lengths, patterns, number ranges), and the ones it could (e.g. a `format` as a template literal type, or `minItems` as a
 tuple) would make plain `string`s or arrays no longer assignable, and grow costly to check.
 
+### Validation
+
+Every reflection validates values against the fragment it reflects, by the keywords the reflection reads (the same keywords its type and type
+descriptor are inferred from), resolving every `$ref` through the collection. `isValid(value)` is a type guard, stopping at the first failure: a valid
+value is narrowed to the type inferred from the fragment. `validate(value)` lists every failure instead (an empty array if there is none), each by the
+JSON pointer of the failing value (`path`, `''` for the value itself), the `keyword` it failed, and a short `message`:
+
+```ts showcase=ts
+import { reflect } from '@ofzza/tsschema';
+import { schema } from './schema.js';
+
+const person = reflect(schema).getDefinition('Person');
+const value: unknown = JSON.parse('{ "name": "Ada", "age": 36, "role": "teacher", "mentor": null }');
+
+const valid = person.isValid(value); // true
+if (person.isValid(value)) {
+  const checkedAge = value.age; // This will work, `value` is a `Person` here, so `checkedAge` is a number
+}
+// @ts-expect-error This will fail at compile time, `value` is still `unknown` outside of the check
+const uncheckedAge = value.age;
+
+const errors = person.validate({ name: '', age: -1, role: 'admin', mentor: { age: 1.5 } });
+// [{ path: '/name', keyword: 'minLength', … }, { path: '/age', keyword: 'minimum', … }, { path: '/role', keyword: 'enum', … },
+//  { path: '/mentor', keyword: 'required', … }, …, { path: '/mentor/age', keyword: 'type', message: 'must be integer' }]
+const nameErrors = person.getProperty('name').validate(''); // [{ path: '', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' }]
+
+console.log(valid, errors, nameErrors);
+```
+
+A property's reflection validates the property's value only, and whether it must be present is checked by its model. A value is validated as JSON
+Schema says, with these readings, which keep `isValid` sound (it never accepts a value its inferred type rejects):
+
+- only JSON values are valid against a schema with a type: `undefined`, functions, `NaN`, infinities and instances of classes (a `Date`) are not,
+- properties a model does not define are allowed (its inferred type is closed, but a value with more properties is still assignable to it), and every
+  name its `required` lists is required, even one it does not define,
+- a fragment with `properties` and no `type` is a model, so it only accepts objects, and OpenAPI's `nullable` accepts `null` on any fragment (see
+  [Usage](#usage)),
+- `oneOf` accepts a value valid against exactly one of its members, and the boolean schema `false` no value at all,
+- string lengths count characters (code points), a `pattern` is an unanchored regular expression with the `u` flag (an invalid one fails every
+  value), `multipleOf` tolerates floating point error (`0.3` is a multiple of `0.1`), and `const`, `enum` and `uniqueItems` compare values as JSON
+  (objects whatever their key order),
+- keywords the reflection does not read are ignored, as they are by type inference: tuples, `additionalProperties`, `contentEncoding`, ... A `$ref`
+  which can not be resolved accepts every value, as its type is `unknown`.
+
+No `format` is checked by default: pass checkers by format name as the `formats` option, each returning whether a value is of its format:
+
+```ts showcase=ts
+import { reflect } from '@ofzza/tsschema';
+import { schema } from './schema.js';
+
+const age = reflect(schema).getDefinition('Person').getProperty('age');
+const isInt32 = (value: unknown) => Number.isInteger(value) && Math.abs(value as number) < 2 ** 31;
+
+const unchecked = age.isValid(2 ** 40); // true, `int32` is not checked
+const checked = age.isValid(2 ** 40, { formats: { int32: isInt32 } }); // false
+
+console.log(unchecked, checked);
+```
+
+To validate with another validator (e.g. [Ajv](https://ajv.js.org/), compiled from the same schema), `asTypeGuard(reflection, validator)` turns any
+function returning whether a value is valid into a type guard of the reflection's type. Only the type comes from the reflection, so the guard is only
+as sound as the validator agrees with it. Validators following the JSON Schema specification strictly do not, in a few places: they accept any value
+which is not an object for a fragment with `properties` and no `type`, ignore the keywords next to a `$ref` in drafts 4 to 7, and do not read
+OpenAPI's `nullable`.
+
+```ts showcase=ts
+import { asTypeGuard, reflect } from '@ofzza/tsschema';
+import { schema } from './schema.js';
+
+const person = reflect(schema).getDefinition('Person');
+const validator = (value: unknown) => typeof value === 'object' && value !== null; // e.g. `new Ajv().compile(schema.$defs.Person)`
+const isPerson = asTypeGuard(person, validator);
+
+const value: unknown = { name: 'Ada', age: 36, role: 'teacher' };
+if (isPerson(value)) {
+  const role = value.role; // This will work, `role` is 'student' | 'teacher'
+}
+
+console.log(isPerson(value));
+```
+
 ### Exported types
 
 The reflection classes (`TSSchemaFragmentReflection`, `TSSchemaDefinitionReflection` and `TSSchemaPropertyReflection`) are exported as types only, for
 annotating your own code: create reflections with `reflect`, and check what a reflection is by its properties rather than with `instanceof`. The type
 descriptor types (`TSSchemaTypeDescriptor`, one per kind, e.g. `TSSchemaModelTypeDescriptor`, and `TSSchemaModelPropertyDescriptor`) are exported as
 types too, and so are their constraints (`TSSchemaConstraints`, the `format` every kind of constraints extends, and one per kind of values, e.g.
-`TSSchemaNumberConstraints`) and the annotations (`TSSchemaAnnotations`, `TSSchemaDecoratorDescriptor` and the `TSSchemaDecoratorValue` of its
-arguments and properties, and `TSSchemaDiscriminatorDescriptor`).
+`TSSchemaNumberConstraints`), the annotations (`TSSchemaAnnotations`, `TSSchemaDecoratorDescriptor` and the `TSSchemaDecoratorValue` of its
+arguments and properties, and `TSSchemaDiscriminatorDescriptor`), and validation's errors (`TSSchemaValidationError`) and options
+(`TSSchemaValidationOptions`).
 
 ### Coming next
 
-Reflection currently navigates and describes a schema. Still to come:
+Reflection currently navigates and describes a schema, and validates values against it. Still to come:
 
-- validating values against a reflected schema,
 - the `readOnly` and `writeOnly` keywords,
 - tuples and `additionalProperties`, in the type utilities and type descriptors alike.
 
@@ -717,8 +798,8 @@ console.log(ada);
 - **Model generation** - generating TypeScript data model definitions from the JSON schema. Partly available: `tsschema generate --models` generates a
   named type per definition, and `--enums` the schema's enums as runtime values, see [Code generation](#code-generation-schemas-from-json-files).
 - **Runtime reflection** - runtime utilities for inspecting the same model, property and path information the utility types infer. Partly
-  available: navigating a schema's definitions, properties and paths, and describing their types, see [Runtime reflection](#runtime-reflection).
-  Validating values is still to come.
+  available: navigating a schema's definitions, properties and paths, describing their types, and validating values against them, see
+  [Runtime reflection](#runtime-reflection).
 - **JSON schema versions** - support for the differences between JSON schema drafts. Partly available: drafts 4 to 2020-12 are read as one lenient
   superset (`definitions` next to `$defs`, JSON pointer escapes in `$ref`s, draft 4's boolean exclusive bounds), see [Usage](#usage). Still to come:
   tuples in both forms (`prefixItems` versus `items` / `additionalItems`), `dependencies` versus `dependentRequired` / `dependentSchemas`, and vendor
