@@ -1,6 +1,6 @@
 /**
- * Showcase of everything TSschema exports, as a runnable test file, in the three sections of the README's Usage: runtime reflection, code generation
- * (schemas from JSON files) and type inference.
+ * Showcase of everything TSschema exports, as a runnable test file, in the four sections of the README's Usage: code generation, type inference,
+ * runtime reflection and runtime validation.
  *
  * - Hover any `// ^?` comment in an editor with twoslash query support (VS Code: the recommended `orta.vscode-twoslash-queries` extension) to see the
  *   type inferred for the identifier above it, live. Every `// ^?` is followed by a plain comment stating the same type, for editors without it.
@@ -56,309 +56,7 @@ type Schema = typeof schema;
 
 // #endregion
 
-describe('Runtime reflection', () => {
-  // The README's "Runtime reflection" section: `reflect` and the reflections and type descriptors it leads to, over the shared schema above.
-  // Each runtime result is asserted with `expect` and its static type with AssertTypeEquality, as reflections are typed by the type layer.
-  describe('reflect', () => {
-    // The entry point, reflecting the schema's root.
-    it('Reflects a schema, and the names of its definitions', () => {
-      const root = reflect(schema);
-      const definitionNames = root.definitionNames;
-      // Breakpoint: inspect `root`, the reflection of the schema's root, and its `collection`, the facet holding every definition
-      expect(definitionNames).toEqual(['Person', 'Role']);
-      type DefinitionName = (typeof definitionNames)[number];
-      //   ^?
-      // DefinitionName: 'Person' | 'Role'
-      expect(true satisfies AssertTypeEquality<DefinitionName, 'Person' | 'Role'>).toBe(true);
-    });
-  });
-
-  describe('Definitions', () => {
-    // Looking up a definition of the collection by name.
-    it('Reflects a definition by name, typed by its value type', () => {
-      const root = reflect(schema);
-      const person = root.getDefinition('Person');
-      // Breakpoint: inspect `person`, and the `facets` its definition was parsed into
-      expect(person.name).toBe('Person');
-      type PersonValue = typeof person.Type;
-      //   ^?
-      // PersonValue: { name: string; age: number; role: 'student' | 'teacher'; mentor?: PersonValue | null }
-      expect(true satisfies AssertTypeEquality<PersonValue, TSSchemaType<TSSchemaFragment<Schema, 'Person'>>>).toBe(true);
-
-      // @ts-expect-error This will fail at compile time: the collection has no 'Teacher' definition
-      root.getDefinition('Teacher');
-    });
-  });
-
-  describe('Properties and paths', () => {
-    // Looking up a property by name or by dot-separated path, from a definition's reflection.
-    it('Reflects a property by name, with its parent and whether it is required', () => {
-      const person = reflect(schema).getDefinition('Person');
-      const propertyNames = person.propertyNames;
-      expect(propertyNames).toEqual(['name', 'age', 'role', 'mentor']);
-      const personAge = person.getProperty('age');
-      // Breakpoint: inspect `personAge`, its `parent` (the very same `person`) and its `facets`
-      expect(personAge.name).toBe('age');
-      expect(personAge.parent).toBe(person);
-      expect(personAge.required).toBe(true);
-      type AgeValue = typeof personAge.Type;
-      //   ^?
-      // AgeValue: number
-      expect(true satisfies AssertTypeEquality<AgeValue, number>).toBe(true);
-
-      // @ts-expect-error This will fail at compile time: Person has no 'email' property
-      person.getProperty('email');
-    });
-
-    it('Reflects a property of a nested model by a dot-separated path', () => {
-      const person = reflect(schema).getDefinition('Person');
-      // The path goes through the nullable `mentor` reference (an `anyOf` of a `$ref` to Person and `null`)
-      const mentorAge = person.getProperty('mentor.age');
-      const mentor = mentorAge.parent;
-      // Breakpoint: inspect `mentorAge`, and its `parent`: the `mentor` property, whose own `parent` is `person`
-      expect([mentor.name, mentor.required, mentor.parent]).toEqual(['mentor', false, person]);
-      type MentorAgeValue = typeof mentorAge.Type;
-      //   ^?
-      // MentorAgeValue: number
-      expect(true satisfies AssertTypeEquality<MentorAgeValue, number>).toBe(true);
-
-      // Only a path's first segment is checked at compile time; a path which leads to no property reflects `undefined`
-      const nameLength = person.getProperty('name.length');
-      // Breakpoint: inspect `nameLength`, undefined as `name` is not a model
-      expect(nameLength).toBe(undefined);
-      type NameLength = typeof nameLength;
-      //   ^?
-      // NameLength: undefined
-      expect(true satisfies AssertTypeEquality<NameLength, undefined>).toBe(true);
-    });
-  });
-
-  describe('Type descriptors', () => {
-    // The runtime description of a reflection's value type, exported as types only (TSSchemaTypeDescriptor and one per kind).
-    it('Describes the type of a reflection at runtime, typed by the schema', () => {
-      const root = reflect(schema);
-      const person = root.getDefinition('Person');
-      const personType = person.typeDescriptor;
-      // Breakpoint: inspect `personType`, a model descriptor holding each property: whether it is required, and its type
-      expect(personType.kind).toBe('model');
-      expect(personType.required).toEqual(['name', 'age', 'role']);
-      const age = personType.properties.age;
-      expect(age).toMatchObject({ required: true, type: { kind: 'primitive', type: 'integer', constraints: { minimum: 0 }, nullable: false } });
-      type AgeType = typeof age.type;
-      //   ^?
-      // AgeType: TSSchemaPrimitiveTypeDescriptor<'integer', false, { readonly minimum: 0; readonly maximum: undefined; … }>
-      expect(true satisfies AssertTypeEquality<AgeType, TSSchemaPrimitiveTypeDescriptor<'integer', false, AgeType['constraints']>>).toBe(true);
-
-      // A `$ref` is described by name, and lazily by its `target`: the very same descriptor as the definition's own, within one reflected schema
-      const roleType = personType.properties.role.type;
-      // Breakpoint: inspect `roleType`, and its `target`: an enum descriptor
-      expect([roleType.kind, roleType.name]).toEqual(['reference', 'Role']);
-      expect(roleType.target).toBe(root.getDefinition('Role').typeDescriptor);
-      const roleNames = roleType.target.names;
-      expect(roleNames).toEqual(['student', 'teacher']);
-      type RoleNames = typeof roleNames;
-      //   ^?
-      // RoleNames: readonly ['student', 'teacher']
-      expect(true satisfies AssertTypeEquality<RoleNames, readonly ['student', 'teacher']>).toBe(true);
-
-      // `null` next to other types is a flag: `anyOf: [{ $ref: Person }, { type: 'null' }]` is a nullable reference to Person
-      const mentor = personType.properties.mentor;
-      // Breakpoint: inspect `mentor`, an optional property holding a nullable reference
-      expect([mentor.required, mentor.type.kind, mentor.type.name, mentor.type.nullable]).toEqual([false, 'reference', 'Person', true]);
-      type MentorNullable = typeof mentor.type.nullable;
-      //   ^?
-      // MentorNullable: true
-      expect(true satisfies AssertTypeEquality<MentorNullable, true>).toBe(true);
-
-      // @ts-expect-error This will fail at compile time: Person has no 'email' property
-      expect(personType.properties.email).toBe(undefined);
-    });
-
-    it('Narrows any descriptor by its kind', () => {
-      function typeName(descriptor: TSSchemaTypeDescriptor): string {
-        const name = (() => {
-          switch (descriptor.kind) {
-            case 'primitive':
-              return descriptor.type;
-            case 'reference':
-              return descriptor.name;
-            case 'array':
-              return `${typeName(descriptor.items)}[]`;
-            default:
-              return descriptor.kind;
-          }
-        })();
-        return descriptor.nullable && descriptor.kind !== 'null' ? `${name} | null` : name;
-      }
-      const person = reflect(schema).getDefinition('Person');
-      const names = person.propertyNames.map((name) => typeName(person.getProperty(name).typeDescriptor));
-      // Breakpoint: inspect `names`
-      expect(names).toEqual(['string', 'integer', 'Role', 'Person | null']);
-    });
-  });
-
-  describe('Constraints and annotations', () => {
-    // Validation keywords kept as the `constraints` of the type descriptors they apply to, and annotations (decorators included) read from each reflection's
-    // own fragment, and from each property entry of a model descriptor.
-    it('Describes the constraints of a type', () => {
-      const personType = reflect(schema).getDefinition('Person').typeDescriptor;
-      const ageConstraints = personType.properties.age.type.constraints;
-      // Breakpoint: inspect `ageConstraints`, every number keyword and `format`, `undefined` where the schema has none
-      expect(ageConstraints).toStrictEqual({
-        minimum: 0,
-        maximum: undefined,
-        exclusiveMinimum: undefined,
-        exclusiveMaximum: undefined,
-        multipleOf: undefined,
-        format: 'int32',
-      });
-      type AgeMinimum = typeof ageConstraints.minimum;
-      //   ^?
-      // AgeMinimum: 0
-      expect(true satisfies AssertTypeEquality<AgeMinimum, 0>).toBe(true);
-
-      const nameConstraints = personType.properties.name.type.constraints;
-      // Breakpoint: inspect `nameConstraints`, every string keyword
-      expect(nameConstraints.minLength).toBe(1);
-      type NameMinLength = typeof nameConstraints.minLength;
-      //   ^?
-      // NameMinLength: 1
-      expect(true satisfies AssertTypeEquality<NameMinLength, 1>).toBe(true);
-
-      // @ts-expect-error This will fail at compile time, a number has no `maxLength`
-      expect(ageConstraints.maxLength).toBe(undefined);
-    });
-
-    it('Describes the format of a type of any kind', () => {
-      // `format` applies to values of any type, so every kind holding constraints has it, typed by TSSchemaConstraints
-      function formatOf(descriptor: TSSchemaTypeDescriptor): string | undefined {
-        const constraints: TSSchemaConstraints | undefined = 'constraints' in descriptor ? descriptor.constraints : undefined;
-        return constraints?.format;
-      }
-      const personType = reflect(schema).getDefinition('Person').typeDescriptor;
-      const formats = Object.values(personType.properties).map((property) => formatOf(property.type));
-      // Breakpoint: inspect `formats`, by property
-      expect(formats).toEqual([undefined, 'int32', undefined, undefined]);
-      type AgeFormat = typeof personType.properties.age.type.constraints.format;
-      //   ^?
-      // AgeFormat: 'int32'
-      expect(true satisfies AssertTypeEquality<AgeFormat, 'int32'>).toBe(true);
-    });
-
-    it('Reads the annotations and decorators of a reflection, and of each property of a model descriptor', () => {
-      const person = reflect(schema).getDefinition('Person');
-      const nameProperty = person.getProperty('name');
-      const nameTitle = nameProperty.title;
-      // Breakpoint: inspect `nameTitle`
-      expect(nameTitle).toBe('Full name');
-      type NameTitle = typeof nameTitle;
-      //   ^?
-      // NameTitle: 'Full name'
-      expect(true satisfies AssertTypeEquality<NameTitle, 'Full name'>).toBe(true);
-
-      const nameDecorators = nameProperty.decorators;
-      // Breakpoint: inspect `nameDecorators`, each decorator with empty `arguments` and `properties` where the schema has none
-      expect(nameDecorators).toEqual([{ name: 'Required', arguments: {}, properties: {} }]);
-      type NameDecorators = typeof nameDecorators;
-      //   ^?
-      // NameDecorators: readonly [TSSchemaDecoratorDescriptor<'Required', {}, {}>]
-      expect(true satisfies AssertTypeEquality<NameDecorators, readonly [TSSchemaDecoratorDescriptor<'Required', {}, {}>]>).toBe(true);
-
-      // The same annotations, held by the model's type descriptor
-      const nameAnnotations = person.typeDescriptor.properties.name.annotations;
-      // Breakpoint: inspect `nameAnnotations`
-      expect(nameAnnotations).toBe(nameProperty.annotations);
-
-      // Annotations are read next to a `$ref`, never through it
-      const roleTitle = person.getProperty('role').title;
-      // Breakpoint: inspect `roleTitle`, undefined
-      expect(roleTitle).toBe(undefined);
-      type RoleTitle = typeof roleTitle;
-      //   ^?
-      // RoleTitle: undefined
-      expect(true satisfies AssertTypeEquality<RoleTitle, undefined>).toBe(true);
-    });
-  });
-
-  describe('Validation', () => {
-    // Validating values against a reflection's fragment: isValid as a type guard of its inferred type, validate listing every failure by the JSON
-    // pointer of the failing value, `format` checkers passed as an option, and asTypeGuard typing any other validator.
-    it('Narrows a valid value to the type inferred from the reflection', () => {
-      const person = reflect(schema).getDefinition('Person');
-      const value: unknown = JSON.parse('{ "name": "Ada", "age": 36, "role": "teacher", "mentor": null }');
-      const valid = person.isValid(value);
-      // Breakpoint: inspect `valid`
-      expect(valid).toBe(true);
-      if (person.isValid(value)) {
-        const checkedAge = value.age;
-        type CheckedAge = typeof checkedAge;
-        //   ^?
-        // CheckedAge: number
-        expect(true satisfies AssertTypeEquality<CheckedAge, number>).toBe(true);
-        expect(checkedAge).toBe(36);
-      }
-      // @ts-expect-error This will fail at compile time, `value` is still `unknown` outside of the check
-      expect(value.age).toBe(36);
-    });
-
-    it('Lists every failure, by the JSON pointer of the failing value', () => {
-      const person = reflect(schema).getDefinition('Person');
-      const errors = person.validate({ name: '', age: -1, role: 'admin', mentor: { age: 1.5 } });
-      // Breakpoint: inspect `errors`
-      expect(errors).toEqual([
-        { path: '/name', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' },
-        { path: '/age', keyword: 'minimum', message: 'must be >= 0' },
-        { path: '/role', keyword: 'enum', message: 'must be equal to one of the allowed values' },
-        { path: '/mentor', keyword: 'required', message: 'must have required property "name"' },
-        { path: '/mentor', keyword: 'required', message: 'must have required property "role"' },
-        { path: '/mentor/age', keyword: 'type', message: 'must be integer' },
-      ]);
-      type Errors = typeof errors;
-      //   ^?
-      // Errors: TSSchemaValidationError[]
-      expect(true satisfies AssertTypeEquality<Errors, TSSchemaValidationError[]>).toBe(true);
-
-      // A property validates its own value only
-      const nameErrors = person.getProperty('name').validate('');
-      // Breakpoint: inspect `nameErrors`, at the value itself
-      expect(nameErrors).toEqual([{ path: '', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' }]);
-    });
-
-    it('Checks formats only by the checkers given', () => {
-      const age = reflect(schema).getDefinition('Person').getProperty('age');
-      const isInt32 = (value: unknown) => Number.isInteger(value) && Math.abs(value as number) < 2 ** 31;
-      const unchecked = age.isValid(2 ** 40);
-      const checked = age.isValid(2 ** 40, { formats: { int32: isInt32 } });
-      // Breakpoint: inspect `unchecked` and `checked`
-      expect([unchecked, checked]).toEqual([true, false]);
-    });
-
-    it('Wraps another validator as a type guard of the type inferred from the reflection', () => {
-      const person = reflect(schema).getDefinition('Person');
-      const isPerson = asTypeGuard(person, (value) => typeof value === 'object' && value !== null);
-      const value: unknown = { name: 'Ada', age: 36, role: 'teacher' };
-      const guarded = isPerson(value);
-      // Breakpoint: inspect `guarded`
-      expect(guarded).toBe(true);
-      if (isPerson(value)) {
-        const role = value.role;
-        type Role = typeof role;
-        //   ^?
-        // Role: 'student' | 'teacher'
-        expect(true satisfies AssertTypeEquality<Role, 'student' | 'teacher'>).toBe(true);
-        expect(role).toBe('teacher');
-      }
-    });
-  });
-
-  describe('Coming next', () => {
-    // What the README lists as coming next for reflection, as placeholders.
-    it.todo('Supports the readOnly and writeOnly keywords');
-    it.todo('Describes tuples and additionalProperties');
-  });
-});
-
-describe('Code generation: Schemas from JSON files', () => {
+describe('Code generation', () => {
   // The README's "Code generation" section: keeping the literal types a schema needs, by declaring it `as const` and checking it with
   // `satisfies`, or by generating TypeScript from a JSON file. Only the pure generateFiles is shown, over the shared schema above, so no file
   // is read or written; the `tsschema` command itself is covered by src/codegen/cli.test.ts.
@@ -637,6 +335,317 @@ describe('Type inference', () => {
       //   ^?
       // ResolvedRoleType: 'student' | 'teacher'
       expect(true satisfies AssertTypeEquality<ResolvedRoleType, 'student' | 'teacher'>).toBe(true);
+    });
+  });
+});
+
+describe('Runtime reflection', () => {
+  // The README's "Runtime reflection" section: `reflect` and the reflections and type descriptors it leads to, over the shared schema above.
+  // Each runtime result is asserted with `expect` and its static type with AssertTypeEquality, as reflections are typed by the type layer.
+  describe('reflect', () => {
+    // The entry point, reflecting the schema's root.
+    it('Reflects a schema, and the names of its definitions', () => {
+      const root = reflect(schema);
+      const definitionNames = root.definitionNames;
+      // Breakpoint: inspect `root`, the reflection of the schema's root, and its `collection`, the facet holding every definition
+      expect(definitionNames).toEqual(['Person', 'Role']);
+      type DefinitionName = (typeof definitionNames)[number];
+      //   ^?
+      // DefinitionName: 'Person' | 'Role'
+      expect(true satisfies AssertTypeEquality<DefinitionName, 'Person' | 'Role'>).toBe(true);
+    });
+  });
+
+  describe('Definitions', () => {
+    // Looking up a definition of the collection by name.
+    it('Reflects a definition by name, typed by its value type', () => {
+      const root = reflect(schema);
+      const person = root.getDefinition('Person');
+      // Breakpoint: inspect `person`, and the `facets` its definition was parsed into
+      expect(person.name).toBe('Person');
+      type PersonValue = typeof person.Type;
+      //   ^?
+      // PersonValue: { name: string; age: number; role: 'student' | 'teacher'; mentor?: PersonValue | null }
+      expect(true satisfies AssertTypeEquality<PersonValue, TSSchemaType<TSSchemaFragment<Schema, 'Person'>>>).toBe(true);
+
+      // @ts-expect-error This will fail at compile time: the collection has no 'Teacher' definition
+      root.getDefinition('Teacher');
+    });
+  });
+
+  describe('Properties and paths', () => {
+    // Looking up a property by name or by dot-separated path, from a definition's reflection.
+    it('Reflects a property by name, with its parent and whether it is required', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const propertyNames = person.propertyNames;
+      expect(propertyNames).toEqual(['name', 'age', 'role', 'mentor']);
+      const personAge = person.getProperty('age');
+      // Breakpoint: inspect `personAge`, its `parent` (the very same `person`) and its `facets`
+      expect(personAge.name).toBe('age');
+      expect(personAge.parent).toBe(person);
+      expect(personAge.required).toBe(true);
+      type AgeValue = typeof personAge.Type;
+      //   ^?
+      // AgeValue: number
+      expect(true satisfies AssertTypeEquality<AgeValue, number>).toBe(true);
+
+      // @ts-expect-error This will fail at compile time: Person has no 'email' property
+      person.getProperty('email');
+    });
+
+    it('Reflects a property of a nested model by a dot-separated path', () => {
+      const person = reflect(schema).getDefinition('Person');
+      // The path goes through the nullable `mentor` reference (an `anyOf` of a `$ref` to Person and `null`)
+      const mentorAge = person.getProperty('mentor.age');
+      const mentor = mentorAge.parent;
+      // Breakpoint: inspect `mentorAge`, and its `parent`: the `mentor` property, whose own `parent` is `person`
+      expect([mentor.name, mentor.required, mentor.parent]).toEqual(['mentor', false, person]);
+      type MentorAgeValue = typeof mentorAge.Type;
+      //   ^?
+      // MentorAgeValue: number
+      expect(true satisfies AssertTypeEquality<MentorAgeValue, number>).toBe(true);
+
+      // Only a path's first segment is checked at compile time; a path which leads to no property reflects `undefined`
+      const nameLength = person.getProperty('name.length');
+      // Breakpoint: inspect `nameLength`, undefined as `name` is not a model
+      expect(nameLength).toBe(undefined);
+      type NameLength = typeof nameLength;
+      //   ^?
+      // NameLength: undefined
+      expect(true satisfies AssertTypeEquality<NameLength, undefined>).toBe(true);
+    });
+  });
+
+  describe('Type descriptors', () => {
+    // The runtime description of a reflection's value type, exported as types only (TSSchemaTypeDescriptor and one per kind).
+    it('Describes the type of a reflection at runtime, typed by the schema', () => {
+      const root = reflect(schema);
+      const person = root.getDefinition('Person');
+      const personType = person.typeDescriptor;
+      // Breakpoint: inspect `personType`, a model descriptor holding each property: whether it is required, and its type
+      expect(personType.kind).toBe('model');
+      expect(personType.required).toEqual(['name', 'age', 'role']);
+      const age = personType.properties.age;
+      expect(age).toMatchObject({ required: true, type: { kind: 'primitive', type: 'integer', constraints: { minimum: 0 }, nullable: false } });
+      type AgeType = typeof age.type;
+      //   ^?
+      // AgeType: TSSchemaPrimitiveTypeDescriptor<'integer', false, { readonly minimum: 0; readonly maximum: undefined; … }>
+      expect(true satisfies AssertTypeEquality<AgeType, TSSchemaPrimitiveTypeDescriptor<'integer', false, AgeType['constraints']>>).toBe(true);
+
+      // A `$ref` is described by name, and lazily by its `target`: the very same descriptor as the definition's own, within one reflected schema
+      const roleType = personType.properties.role.type;
+      // Breakpoint: inspect `roleType`, and its `target`: an enum descriptor
+      expect([roleType.kind, roleType.name]).toEqual(['reference', 'Role']);
+      expect(roleType.target).toBe(root.getDefinition('Role').typeDescriptor);
+      const roleNames = roleType.target.names;
+      expect(roleNames).toEqual(['student', 'teacher']);
+      type RoleNames = typeof roleNames;
+      //   ^?
+      // RoleNames: readonly ['student', 'teacher']
+      expect(true satisfies AssertTypeEquality<RoleNames, readonly ['student', 'teacher']>).toBe(true);
+
+      // `null` next to other types is a flag: `anyOf: [{ $ref: Person }, { type: 'null' }]` is a nullable reference to Person
+      const mentor = personType.properties.mentor;
+      // Breakpoint: inspect `mentor`, an optional property holding a nullable reference
+      expect([mentor.required, mentor.type.kind, mentor.type.name, mentor.type.nullable]).toEqual([false, 'reference', 'Person', true]);
+      type MentorNullable = typeof mentor.type.nullable;
+      //   ^?
+      // MentorNullable: true
+      expect(true satisfies AssertTypeEquality<MentorNullable, true>).toBe(true);
+
+      // @ts-expect-error This will fail at compile time: Person has no 'email' property
+      expect(personType.properties.email).toBe(undefined);
+    });
+
+    it('Narrows any descriptor by its kind', () => {
+      function typeName(descriptor: TSSchemaTypeDescriptor): string {
+        const name = (() => {
+          switch (descriptor.kind) {
+            case 'primitive':
+              return descriptor.type;
+            case 'reference':
+              return descriptor.name;
+            case 'array':
+              return `${typeName(descriptor.items)}[]`;
+            default:
+              return descriptor.kind;
+          }
+        })();
+        return descriptor.nullable && descriptor.kind !== 'null' ? `${name} | null` : name;
+      }
+      const person = reflect(schema).getDefinition('Person');
+      const names = person.propertyNames.map((name) => typeName(person.getProperty(name).typeDescriptor));
+      // Breakpoint: inspect `names`
+      expect(names).toEqual(['string', 'integer', 'Role', 'Person | null']);
+    });
+  });
+
+  describe('Constraints and annotations', () => {
+    // Validation keywords kept as the `constraints` of the type descriptors they apply to, and annotations (decorators included) read from each reflection's
+    // own fragment, and from each property entry of a model descriptor.
+    it('Describes the constraints of a type', () => {
+      const personType = reflect(schema).getDefinition('Person').typeDescriptor;
+      const ageConstraints = personType.properties.age.type.constraints;
+      // Breakpoint: inspect `ageConstraints`, every number keyword and `format`, `undefined` where the schema has none
+      expect(ageConstraints).toStrictEqual({
+        minimum: 0,
+        maximum: undefined,
+        exclusiveMinimum: undefined,
+        exclusiveMaximum: undefined,
+        multipleOf: undefined,
+        format: 'int32',
+      });
+      type AgeMinimum = typeof ageConstraints.minimum;
+      //   ^?
+      // AgeMinimum: 0
+      expect(true satisfies AssertTypeEquality<AgeMinimum, 0>).toBe(true);
+
+      const nameConstraints = personType.properties.name.type.constraints;
+      // Breakpoint: inspect `nameConstraints`, every string keyword
+      expect(nameConstraints.minLength).toBe(1);
+      type NameMinLength = typeof nameConstraints.minLength;
+      //   ^?
+      // NameMinLength: 1
+      expect(true satisfies AssertTypeEquality<NameMinLength, 1>).toBe(true);
+
+      // @ts-expect-error This will fail at compile time, a number has no `maxLength`
+      expect(ageConstraints.maxLength).toBe(undefined);
+    });
+
+    it('Describes the format of a type of any kind', () => {
+      // `format` applies to values of any type, so every kind holding constraints has it, typed by TSSchemaConstraints
+      function formatOf(descriptor: TSSchemaTypeDescriptor): string | undefined {
+        const constraints: TSSchemaConstraints | undefined = 'constraints' in descriptor ? descriptor.constraints : undefined;
+        return constraints?.format;
+      }
+      const personType = reflect(schema).getDefinition('Person').typeDescriptor;
+      const formats = Object.values(personType.properties).map((property) => formatOf(property.type));
+      // Breakpoint: inspect `formats`, by property
+      expect(formats).toEqual([undefined, 'int32', undefined, undefined]);
+      type AgeFormat = typeof personType.properties.age.type.constraints.format;
+      //   ^?
+      // AgeFormat: 'int32'
+      expect(true satisfies AssertTypeEquality<AgeFormat, 'int32'>).toBe(true);
+    });
+
+    it('Reads the annotations and decorators of a reflection, and of each property of a model descriptor', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const nameProperty = person.getProperty('name');
+      const nameTitle = nameProperty.title;
+      // Breakpoint: inspect `nameTitle`
+      expect(nameTitle).toBe('Full name');
+      type NameTitle = typeof nameTitle;
+      //   ^?
+      // NameTitle: 'Full name'
+      expect(true satisfies AssertTypeEquality<NameTitle, 'Full name'>).toBe(true);
+
+      const nameDecorators = nameProperty.decorators;
+      // Breakpoint: inspect `nameDecorators`, each decorator with empty `arguments` and `properties` where the schema has none
+      expect(nameDecorators).toEqual([{ name: 'Required', arguments: {}, properties: {} }]);
+      type NameDecorators = typeof nameDecorators;
+      //   ^?
+      // NameDecorators: readonly [TSSchemaDecoratorDescriptor<'Required', {}, {}>]
+      expect(true satisfies AssertTypeEquality<NameDecorators, readonly [TSSchemaDecoratorDescriptor<'Required', {}, {}>]>).toBe(true);
+
+      // The same annotations, held by the model's type descriptor
+      const nameAnnotations = person.typeDescriptor.properties.name.annotations;
+      // Breakpoint: inspect `nameAnnotations`
+      expect(nameAnnotations).toBe(nameProperty.annotations);
+
+      // Annotations are read next to a `$ref`, never through it
+      const roleTitle = person.getProperty('role').title;
+      // Breakpoint: inspect `roleTitle`, undefined
+      expect(roleTitle).toBe(undefined);
+      type RoleTitle = typeof roleTitle;
+      //   ^?
+      // RoleTitle: undefined
+      expect(true satisfies AssertTypeEquality<RoleTitle, undefined>).toBe(true);
+    });
+  });
+
+  describe('Coming next', () => {
+    // What the README lists as coming next for reflection, as placeholders.
+    it.todo('Supports the readOnly and writeOnly keywords');
+    it.todo('Describes tuples and additionalProperties');
+  });
+});
+
+describe('Runtime validation', () => {
+  // The README's "Runtime validation" section: validating values against a reflection's fragment, over the shared schema above. Each runtime
+  // result is asserted with `expect`, and each type a guard narrows to with AssertTypeEquality.
+  describe('isValid and validate', () => {
+    // isValid as a type guard of the inferred type, and validate listing every failure by the JSON pointer of the failing value.
+    it('Narrows a valid value to the type inferred from the reflection', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const value: unknown = JSON.parse('{ "name": "Ada", "age": 36, "role": "teacher", "mentor": null }');
+      const valid = person.isValid(value);
+      // Breakpoint: inspect `valid`
+      expect(valid).toBe(true);
+      if (person.isValid(value)) {
+        const checkedAge = value.age;
+        type CheckedAge = typeof checkedAge;
+        //   ^?
+        // CheckedAge: number
+        expect(true satisfies AssertTypeEquality<CheckedAge, number>).toBe(true);
+        expect(checkedAge).toBe(36);
+      }
+      // @ts-expect-error This will fail at compile time, `value` is still `unknown` outside of the check
+      expect(value.age).toBe(36);
+    });
+
+    it('Lists every failure, by the JSON pointer of the failing value', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const errors = person.validate({ name: '', age: -1, role: 'admin', mentor: { age: 1.5 } });
+      // Breakpoint: inspect `errors`
+      expect(errors).toEqual([
+        { path: '/name', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' },
+        { path: '/age', keyword: 'minimum', message: 'must be >= 0' },
+        { path: '/role', keyword: 'enum', message: 'must be equal to one of the allowed values' },
+        { path: '/mentor', keyword: 'required', message: 'must have required property "name"' },
+        { path: '/mentor', keyword: 'required', message: 'must have required property "role"' },
+        { path: '/mentor/age', keyword: 'type', message: 'must be integer' },
+      ]);
+      type Errors = typeof errors;
+      //   ^?
+      // Errors: TSSchemaValidationError[]
+      expect(true satisfies AssertTypeEquality<Errors, TSSchemaValidationError[]>).toBe(true);
+
+      // A property validates its own value only
+      const nameErrors = person.getProperty('name').validate('');
+      // Breakpoint: inspect `nameErrors`, at the value itself
+      expect(nameErrors).toEqual([{ path: '', keyword: 'minLength', message: 'must NOT have fewer than 1 characters' }]);
+    });
+  });
+
+  describe('Formats', () => {
+    // `format` checkers, passed as an option.
+    it('Checks formats only by the checkers given', () => {
+      const age = reflect(schema).getDefinition('Person').getProperty('age');
+      const isInt32 = (value: unknown) => Number.isInteger(value) && Math.abs(value as number) < 2 ** 31;
+      const unchecked = age.isValid(2 ** 40);
+      const checked = age.isValid(2 ** 40, { formats: { int32: isInt32 } });
+      // Breakpoint: inspect `unchecked` and `checked`
+      expect([unchecked, checked]).toEqual([true, false]);
+    });
+  });
+
+  describe('Other validators', () => {
+    // asTypeGuard, typing any other validator as a type guard of a reflection's inferred type.
+    it('Wraps another validator as a type guard of the type inferred from the reflection', () => {
+      const person = reflect(schema).getDefinition('Person');
+      const isPerson = asTypeGuard(person, (value) => typeof value === 'object' && value !== null);
+      const value: unknown = { name: 'Ada', age: 36, role: 'teacher' };
+      const guarded = isPerson(value);
+      // Breakpoint: inspect `guarded`
+      expect(guarded).toBe(true);
+      if (isPerson(value)) {
+        const role = value.role;
+        type Role = typeof role;
+        //   ^?
+        // Role: 'student' | 'teacher'
+        expect(true satisfies AssertTypeEquality<Role, 'student' | 'teacher'>).toBe(true);
+        expect(role).toBe('teacher');
+      }
     });
   });
 });

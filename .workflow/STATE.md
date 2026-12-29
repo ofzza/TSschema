@@ -2,8 +2,8 @@
 
 ## Next session: start here
 
-Implementation stage: Segment 12 (showroom beta.6, feature order and review) approved. Next step: step 1 of `PLAN.md` › Segment 12
-(the upgrade).
+Segment 12 (showroom beta.7, feature order and review) done and committed. No segment in progress; next step: pick the next item from
+`PLAN.md` › Future segments, Known open issues, or the Segment 12 open point (`npm audit`).
 
 ## Open questions
 
@@ -15,7 +15,7 @@ Nothing.
 
 ## Running
 
-- `npm run showroom` (background task, http://localhost:5173/), for reviewing Segments 11 and 12; gone in a new session.
+Nothing.
 
 ## History
 
@@ -95,3 +95,10 @@ Nothing.
 - 2026-12-29: Segment 11 checkpoint approved ("Approve and commit").
 - 2026-12-29: Segment 12 drafted; choices answered: Q1 "Add validation (Recommended)", Q2 "Only what's left (Recommended)", Q3 "Rename
   to \"Code generation\""; approved ("Approve and commit plan").
+- 2026-12-29: Stop and report: the Playwright MCP server wrote a page snapshot and a console log to `~/.cache/playwright-mcp/` (Working
+  files); resumed, Playwright allowed to write there ("Resume, I am fine with playwright writing to ~/.cache").
+- 2026-12-29: Segment 12 showroom review run: 9 findings, "Accept all (Recommended)"; outcomes in `PLAN.md` › Segment 12 › Review findings.
+- 2026-12-29: Segment 12 implemented.
+- 2026-12-29: Segment 12 checkpoint "Discuss": navigation widened to `360px`; then put on hold until the user releases a `showroom` fixing the navigation at narrow widths.
+- 2026-12-29: `showroom` 0.1.0-beta.7 released by the user; Segment 12 upgraded to it, back at its checkpoint.
+- 2026-12-29: Segment 12 approved: "Approve and commit".

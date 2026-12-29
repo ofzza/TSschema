@@ -24,12 +24,20 @@ The "never" rules of `AGENTS.md` on how work is done in this repository, made ha
 ## 1. What the project is
 
 TSschema, published to NPM as `@ofzza/tsschema` (MIT), helps generate TS data models, provides TS utility types for deep type inference and provides
-TS runtime utilities for type reflection, all based off of a single JSON schema describing your data models (README tagline and Roadmap). It works off
+TS runtime utilities for type reflection and value validation, all based off of a single JSON schema describing your data models (README tagline and Roadmap). It works off
 a schema whose literal types are kept: declared `as const`, or generated from a `.json` file by the `tsschema` command.
 
 ## 2. Must-haves
 
-### 2.1 Type inference (type layer, `src/schema/`)
+### 2.1 Code generation (`src/codegen/`, the `tsschema` command and `@ofzza/tsschema/codegen`)
+
+- Turn JSON schema files into TypeScript that keeps their literal types, in three modes: `sidecar` (`<name>.d.json.ts`), `module` (an `as const`
+  module) and `types` (a types-only module).
+- Optionally (`--models`) generate a `Models` map type and a named type alias per definition.
+- `--check` (for CI) and `--watch`; never overwrite a file it did not generate; refuse two sources generating the same file; deterministic output.
+- **New: enums**, see section 3.
+
+### 2.2 Type inference (type layer, `src/schema/`)
 
 - Infer, at compile time, from a schema: definition names, property names, and value types of a schema, a definition, a property, or a property
   addressed by a dot-separated path into nested models (`TSSchemaCollection`, `TSSchemaFragment`, `TSSchemaProperty`, `TSSchemaName`,
@@ -39,28 +47,27 @@ a schema whose literal types are kept: declared `as const`, or generated from a 
 - Model properties are optional unless listed in `required`; inferred types never inherit `readonly` from how the schema was declared.
 - Provide `TSSchemaJSONSchema` / `TSSchemaJSONCollection` for checking an `as const` schema with `satisfies`.
 
-### 2.2 Runtime reflection (runtime layer, `src/reflection/`)
+### 2.3 Runtime reflection (runtime layer, `src/reflection/`)
 
 - `reflect(schema)` navigates a schema at runtime (definitions, properties, paths) with every result fully typed by the type layer; the two layers
   must agree on every name and value type.
 - Describe each fragment's type with a type descriptor (one kind per type shape, `null` as a `nullable` flag), exposing the constraints its keywords
   parse and the annotations (`title`, `description`, `default`, `deprecated`, `examples`, `x-decorators`) of the position it is used at.
 - Recognise enums written as `enum`, `enum` + `x-enumNames`, and a `oneOf` of titled `const`s (the dotnetschema idiom).
-- Only `reflect`, the reflection classes, the descriptor, constraint and annotation types (as types) are public; everything else is internal.
+- Only `reflect`, `asTypeGuard`, the reflection classes, the descriptor, constraint, annotation and validation error / option types (as types)
+  are public; everything else is internal.
 
-### 2.3 Code generation (`src/codegen/`, the `tsschema` command and `@ofzza/tsschema/codegen`)
+### 2.4 Runtime validation (runtime layer, `src/reflection/Validation.ts`, added 2026-12-29)
 
-- Turn JSON schema files into TypeScript that keeps their literal types, in three modes: `sidecar` (`<name>.d.json.ts`), `module` (an `as const`
-  module) and `types` (a types-only module).
-- Optionally (`--models`) generate a `Models` map type and a named type alias per definition.
-- `--check` (for CI) and `--watch`; never overwrite a file it did not generate; refuse two sources generating the same file; deterministic output.
-- **New: enums**, see section 3.
+- Every reflection validates values against its fragment (`isValid`, a type guard of its inferred type, and `validate`, listing every failure),
+  by exactly the keywords the facets parse, never accepting a value its inferred type rejects; `format` checkers are passed as an option, and
+  `asTypeGuard` types any other validator (see section 4 › Validating values, `PLAN.md` › Segment 11).
 
-### 2.4 Packaging and quality
+### 2.5 Packaging and quality
 
 - ESM only; only `dist/` is published; Node-only code stays out of the main entry; `dependencies` only hold what published files import
   (`AGENTS.md` › Project, Gotchas).
-- Supported toolchain: Node 22.13+ / 24+ for development and the `tsschema` command; the main entry is type-only plus `reflect`.
+- Supported toolchain: Node 22.13+ / 24+ for development and the `tsschema` command; the main entry is type-only plus `reflect` and `asTypeGuard`.
 - Every commit passes `npm run ci` (build, ESLint, Prettier, tests with type checks), on Node 22 and 24 in GitHub Actions.
 - Documentation (`README.md`, `CONTRIBUTE.md`, `AGENTS.md`, `PUBLISH.md`), showcases and tests are kept current with every change
   (`AGENTS.md` › Keeping documentation, showcases and tests current).

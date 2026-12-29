@@ -15,7 +15,7 @@ constraints, annotations), tested by runtime tests paired with type assertions.
 
 ## Segment 3: Code generation (done, before the workflow)
 
-Fulfils SPEC.md 2.3 (without section 3). Implemented in `src/codegen/` (`generateFiles`, `generate`, the `tsschema` CLI with `--mode`, `--models`,
+Fulfils SPEC.md 2.1 (2.3 until 2026-12-29; without section 3). Implemented in `src/codegen/` (`generateFiles`, `generate`, the `tsschema` CLI with `--mode`, `--models`,
 `--check`, `--watch`, `--out-dir`, `--import-from`), with fixtures generated into `res/` by `npm run fixtures`.
 
 ## Segment 4: Codegen enums
@@ -501,9 +501,29 @@ and review the showroom for every feature being properly represented.
    version the self-reference was checked with), `CONTRIBUTE.md` if it lists the features, `SPEC.md` if it does.
 6. Check: `npm run ci` green, and the showroom served for your review before the checkpoint.
 
+### Review findings (2026-12-29, "Accept all (Recommended)")
+
+1. Navigation: Get TSschema and Roadmap entries added.
+2. Navigation: each feature a collapsed group, its caption linking its section (`page`), holding its `###` sections.
+3. `styling.contentMaxWidth` set to `1280px`, as samples run to 160 columns.
+   At the checkpoint ("Discuss"), `styling.navigationWidth` set to `360px` too (default `320px`), so every navigation link fits on one line.
+4. The diagrams' upstream issues recorded under Known open issues.
+5. Code generation › Programmatic use gained a plain `ts` sample of `generateFiles` and `generate`, checked against `tsc` (`nodenext`) and run.
+6. The two `### Exported types` headings kept (`#exported-types`, `#exported-types-1`).
+7. `styling`'s logo, favicon, accent colour and default theme left unset until there are brand assets.
+8. `SPEC.md` § 2 reordered (2.1 Code generation, 2.2 Type inference, 2.3 Runtime reflection), with 2.4 Runtime validation added and
+   packaging now 2.5.
+9. `npm audit`'s 11 findings recorded as an open point below.
+
+At the checkpoint ("Discuss"), the navigation misbehaved at narrow page widths, a `showroom` bug: on hold until the user released `showroom`
+0.1.0-beta.7, then upgraded to `^0.1.0-beta.7` (adds `browserslist` to the devDependency tree; `npm audit` unchanged). The self-reference was
+checked again (a runtime marker in 11 built showcases; a comment marker is stripped by the bundler, so finds none), and the navigation again
+fits every link on one line at `360px`.
+
 ### Open points
 
-None.
+- [ ] `npm audit` reports 11 vulnerabilities (10 moderate, 1 critical) in the ESLint toolchain (`eslint`, `typescript-eslint`,
+      `minimatch`, `cross-spawn`, `semver`), the same before and after the upgrade: for a separate dependency update (review finding 9).
 
 ## Future segments (not planned yet)
 
@@ -522,3 +542,6 @@ includes its validation.
 ## Known open issues
 
 - Making inferred model types use the generated enums (type layer change): deferred, out of scope for Segment 4.
+- The showroom's `jsonschema` diagrams overlap long labels and show enums by value rather than by their titles (e.g. `res/schema.json`'s
+  `AssessmentKind` as `0`-`7`), and can show nothing released after `@ofzza/tsschema@0.1.0-alpha.7`, which `showroom` 0.1.0-beta.7 pins to
+  draw them: upstream, in the `showroom` repository, to be raised there (Segment 12 review, finding 4, 2026-12-29).

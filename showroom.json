@@ -1,18 +1,153 @@
 {
   "stack": "typescript",
-  "project": { "ignore": [".workflow/*"] },
+  "project": {
+    "ignore": [".workflow/*"]
+  },
   "navigation": [
-    { "title": "TSschema", "path": "/" },
+    {
+      "title": "TSschema",
+      "path": "/"
+    },
+    {
+      "title": "Get TSschema",
+      "path": "/#get-tsschema"
+    },
     {
       "title": "Usage",
       "items": [
-        { "title": "Runtime reflection", "path": "/#runtime-reflection" },
-        { "title": "Code generation", "path": "/#code-generation-schemas-from-json-files" },
-        { "title": "Type inference", "path": "/#type-inference" }
+        {
+          "title": "Code generation",
+          "page": "/#code-generation",
+          "collapsed": true,
+          "items": [
+            {
+              "title": "Schemas declared as const",
+              "path": "/#schemas-declared-as-const"
+            },
+            {
+              "title": "The tsschema command",
+              "path": "/#the-tsschema-command"
+            },
+            {
+              "title": "Enums",
+              "path": "/#enums"
+            },
+            {
+              "title": "Programmatic use",
+              "path": "/#programmatic-use"
+            }
+          ]
+        },
+        {
+          "title": "Type inference",
+          "page": "/#type-inference",
+          "collapsed": true,
+          "items": [
+            {
+              "title": "TSSchemaCollection",
+              "path": "/#tsschemacollection"
+            },
+            {
+              "title": "TSSchemaFragment",
+              "path": "/#tsschemafragment"
+            },
+            {
+              "title": "TSSchemaProperty",
+              "path": "/#tsschemaproperty"
+            },
+            {
+              "title": "TSSchemaName",
+              "path": "/#tsschemaname"
+            },
+            {
+              "title": "TSSchemaType",
+              "path": "/#tsschematype"
+            }
+          ]
+        },
+        {
+          "title": "Runtime reflection",
+          "page": "/#runtime-reflection",
+          "collapsed": true,
+          "items": [
+            {
+              "title": "reflect",
+              "path": "/#reflect"
+            },
+            {
+              "title": "Definitions",
+              "path": "/#definitions"
+            },
+            {
+              "title": "Properties and paths",
+              "path": "/#properties-and-paths"
+            },
+            {
+              "title": "Type descriptors",
+              "path": "/#type-descriptors"
+            },
+            {
+              "title": "Constraints and annotations",
+              "path": "/#constraints-and-annotations"
+            },
+            {
+              "title": "Exported types",
+              "path": "/#exported-types"
+            },
+            {
+              "title": "Coming next",
+              "path": "/#coming-next"
+            }
+          ]
+        },
+        {
+          "title": "Runtime validation",
+          "page": "/#runtime-validation",
+          "collapsed": true,
+          "items": [
+            {
+              "title": "isValid and validate",
+              "path": "/#isvalid-and-validate"
+            },
+            {
+              "title": "How values are read",
+              "path": "/#how-values-are-read"
+            },
+            {
+              "title": "Formats",
+              "path": "/#formats"
+            },
+            {
+              "title": "Other validators",
+              "path": "/#other-validators"
+            },
+            {
+              "title": "Exported types",
+              "path": "/#exported-types-1"
+            }
+          ]
+        }
       ]
     },
-    { "title": "Development", "path": "/#development" },
-    { "title": "Contributing", "path": "CONTRIBUTE.md" },
-    { "title": "License", "path": "LICENSE" }
-  ]
+    {
+      "title": "Roadmap",
+      "path": "/#roadmap"
+    },
+    {
+      "title": "Development",
+      "path": "/#development"
+    },
+    {
+      "title": "Contributing",
+      "path": "CONTRIBUTE.md"
+    },
+    {
+      "title": "License",
+      "path": "LICENSE"
+    }
+  ],
+  "styling": {
+    "navigationWidth": "360px",
+    "contentMaxWidth": "1280px"
+  }
 }
